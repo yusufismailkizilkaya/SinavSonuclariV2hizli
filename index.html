@@ -55,8 +55,11 @@ button,.btn{
 #sheet{background:#fff;color:#000;border:1px solid var(--bd);margin-top:10px;overflow-x:auto}
 #sheet svg{width:100%;height:auto;display:block}
 .cvw{position:relative;background:#000;border-radius:12px;overflow:hidden;min-height:240px;border:1px solid var(--bd)}
-#vid{display:none;width:100%;height:auto}
-#cv{width:100%;display:block;position:relative;z-index:2}
+.cvw.live.rdy{min-height:0}
+#vid{display:none;width:100%;height:auto;background:#000}
+#cv{width:100%;height:auto;display:block;position:relative;z-index:2}
+.cvw.live #vid{display:block}
+.cvw.live #cv{position:absolute;left:0;top:0;width:100%;height:100%}
 #st{margin:8px 0;padding:10px;border-radius:8px;background:var(--bg);font-weight:600;border-left:4px solid var(--gl)}
 .qn{font-size:11px;color:var(--mu);width:22px;text-align:right;display:inline-block}
 .c{width:32px;height:32px;padding:0;justify-content:center;font-weight:700}
@@ -131,8 +134,8 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
 
 <section id="scn">
   <div id="mm"></div>
-  <div class="cvw">
-    <video id="vid" playsinline muted autoplay></video>
+  <div class="cvw" id="cvw">
+    <video id="vid" playsinline webkit-playsinline muted autoplay></video>
     <canvas id="cv" width="960" height="720"></canvas>
   </div>
   <div id="st">Kamerayı başlatın veya form görseli yükleyin.</div>
@@ -424,11 +427,12 @@ function beep(k) {
 }
 
 /* ---------- Hibrit OMR Görüntü İşleme Motoru ---------- */
-const V = $('vid'), cv = $('cv'), cx = cv.getContext('2d', {willReadFrequently: true});
+const cvw = $('cvw'), V = $('vid'), cv = $('cv'), cx = cv.getContext('2d', {willReadFrequently: true});
 const ac = document.createElement('canvas'), ax = ac.getContext('2d', {willReadFrequently: true});
 ac.width = 960; ac.height = 720;
 
-let stream = null, run = false, paused = false, cur = null;
+let stream = null, run = false, opening = false, paused = false, busy = false, cur = null;
+let cmode = '', camGen = 0, ic = null, glT = null, wdT = null, activeCamLbl = '';
 let qrC = null, qloc = null, qrForce = 0;
 let frameBuf = [], waitGap = 0, gapN = 0, lastMsg = '';
 let BD = null, bdBusy = false;
@@ -1010,6 +1014,7 @@ function finalizeResult(res, imgData) {
 
   $('dg').textContent = `Köşe: 4 · Kenar: ${res.snapped.length}/${EXTRA_FID.length} · QR: ${res.qrOk ? '✓' : 'manuel'} · Silik: ${wrn} · Çift/Belirsiz: ${bad}${res.oobCount ? ' · Sınır dışı: ' + res.oobCount : ''} · ${res.ms} ms`;
 
+  vmode(false);
   rv();
   beep(clean ? 'ok' : 'warn');
 
@@ -1076,9 +1081,15 @@ function drawOverlay(w, h, corners, snapped, count) {
   }
 }
 
+function prepOverlay(w, h) {
+  if (cmode === 'v' && run && !paused) cx.clearRect(0, 0, w, h);
+  else cx.drawImage(ac, 0, 0);
+}
+
 async function processOneFrame(once) {
   const t0 = performance.now();
   const w = ac.width, h = ac.height;
+  if (w < 2 || h < 2) return;
   const img = ax.getImageData(0, 0, w, h);
   const dark = buildDarkness(img.data, w, h);
 
@@ -1113,14 +1124,14 @@ async function processOneFrame(once) {
       gapN = 0;
       stat(lastMsg, 'var(--ac)');
     }
-    if (!once) { cx.drawImage(ac, 0, 0); drawOverlay(w, h, found ? found.corners : null, null, 0); }
+    if (!once) { prepOverlay(w, h); drawOverlay(w, h, found ? found.corners : null, null, 0); }
     return;
   }
 
   if (!found) {
     frameBuf = [];
     if (!once) {
-      cx.drawImage(ac, 0, 0);
+      prepOverlay(w, h);
       drawOverlay(w, h, null, null, 0);
       stat(qrC ? `QR okundu (${qrC.name}) — 4 köşe siyah karesini kutulara hizalayın` : 'Kağıdı 4 köşe kutusuna hizalayın…');
     } else {
@@ -1131,11 +1142,11 @@ async function processOneFrame(once) {
 
   const res = readSheetFromFrame(img.data, dark, w, h, found, once, t0);
   if (!res) {
-    if (!once) { cx.drawImage(ac, 0, 0); drawOverlay(w, h, found.corners, null, 0); }
+    if (!once) { prepOverlay(w, h); drawOverlay(w, h, found.corners, null, 0); }
     return;
   }
   if (res.status === 'need_qr') {
-    cx.drawImage(ac, 0, 0);
+    prepOverlay(w, h);
     drawOverlay(w, h, res.corners, res.snapped, 0);
     return;
   }
@@ -1151,7 +1162,7 @@ async function processOneFrame(once) {
 
   const matching = frameBuf.filter(f => f.sig === sig);
   const matches = matching.length;
-  cx.drawImage(ac, 0, 0);
+  prepOverlay(w, h);
   drawOverlay(w, h, res.corners, res.snapped, matches);
   stat(`Kağıt okunuyor… (${matches}/3)`, 'var(--am)');
 
@@ -1162,57 +1173,336 @@ async function processOneFrame(once) {
   }
 }
 
+const CAM_KEY = 'evalbee_cam_id';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const getSavedCam = () => { try { return localStorage.getItem(CAM_KEY) || ''; } catch(_) { return ''; } };
+const setSavedCam = id => { try { if (id) localStorage.setItem(CAM_KEY, id); else localStorage.removeItem(CAM_KEY); } catch(_) {} };
+
+function vmode(on) {
+  cvw.classList.toggle('live', !!on);
+  if (!on) cvw.classList.remove('rdy');
+  else if (V.videoWidth > 0 && V.videoHeight > 0) cvw.classList.add('rdy');
+}
+
+function classifyCam(label) {
+  const l = (label || '').toLowerCase();
+  if (/front|user|selfie|facing\s*front|ön\s*kamera/.test(l) || /(?:^|[\s,_-])ön(?:$|[\s,_-])/.test(l)) return 2;
+  if (/back|rear|environment|facing\s*back|arka/.test(l)) return 0;
+  return 1;
+}
+function camIndex(label) {
+  const m = (label || '').match(/camera2?\s*(\d+)/i);
+  return m ? +m[1] : 99;
+}
+function camPenalty(label) {
+  return /ultra|0\.5|0\.6|macro|makro|depth|derinlik|tele|mono|ir\b|bokeh|tof/i.test(label || '') ? 1 : 0;
+}
+function sortCams(devs, savedId) {
+  return devs.slice().sort((a, b) => {
+    const sa = a.deviceId === savedId ? 0 : 1, sb = b.deviceId === savedId ? 0 : 1;
+    if (sa !== sb) return sa - sb;
+    const ca = classifyCam(a.label), cb = classifyCam(b.label);
+    if (ca !== cb) return ca - cb;
+    const pa = camPenalty(a.label), pb = camPenalty(b.label);
+    if (pa !== pb) return pa - pb;
+    return camIndex(a.label) - camIndex(b.label);
+  });
+}
+function camTag(label) {
+  const c = classifyCam(label);
+  return c === 0 ? '[Arka] ' : (c === 2 ? '[Ön] ' : '');
+}
+function fillCams(devs, activeId) {
+  const sel = $('camsel');
+  if (!devs || !devs.length) return;
+  sel.style.display = devs.length > 1 ? 'inline-block' : 'none';
+  sel.innerHTML = devs.map((d, i) => {
+    const name = d.label ? camTag(d.label) + d.label : 'Kamera ' + (i + 1);
+    return `<option value="${esc(d.deviceId)}" ${d.deviceId === activeId ? 'selected' : ''}>${esc(name)}</option>`;
+  }).join('');
+}
+
+function getStreamWithTimeout(constraints, ms) {
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (!done) { done = true; reject(new Error('Zaman aşımı (' + Math.round(ms / 1000) + 's)')); }
+    }, ms);
+    navigator.mediaDevices.getUserMedia(constraints).then(s => {
+      if (done) { s.getTracks().forEach(t => t.stop()); return; }
+      done = true; clearTimeout(timer); resolve(s);
+    }).catch(err => {
+      if (done) return;
+      done = true; clearTimeout(timer); reject(err);
+    });
+  });
+}
+
+function waitMeta(video, ms) {
+  return new Promise(resolve => {
+    if (video.readyState >= 1 && video.videoWidth > 0) return resolve(true);
+    let done = false;
+    const fin = ok => { if (!done) { done = true; clearTimeout(t); video.removeEventListener('loadedmetadata', onM); resolve(ok); } };
+    const onM = () => fin(true);
+    const t = setTimeout(() => fin(false), ms);
+    video.addEventListener('loadedmetadata', onM);
+  });
+}
+
+async function runProcessSafe(once) {
+  if (busy) return;
+  busy = true;
+  try {
+    await processOneFrame(once);
+  } catch (err) {
+    stat('Kare işleme hatası: ' + (err.message || err), 'var(--wr)');
+  } finally {
+    busy = false;
+  }
+}
+
+async function grabLoop(gen) {
+  if (!run || cmode !== 'i' || !ic || gen !== camGen) return;
+  if (!paused && !busy) {
+    try {
+      const b = await ic.grabFrame();
+      if (!run || cmode !== 'i' || gen !== camGen) { b.close && b.close(); return; }
+      const tw = Math.min(960, b.width), th = Math.round(tw * b.height / b.width);
+      if (ac.width !== tw || ac.height !== th) { ac.width = cv.width = tw; ac.height = cv.height = th; }
+      ax.drawImage(b, 0, 0, tw, th);
+      b.close && b.close();
+      await runProcessSafe(false);
+    } catch (e) {
+      $('dg').textContent = 'ImageCapture kare hatası: ' + (e.message || e.name || e);
+    }
+  }
+  if (run && cmode === 'i' && gen === camGen) glT = setTimeout(() => grabLoop(gen), 180);
+}
+
 let lastT = 0;
 function camLoop(ts) {
-  if (!run) return;
-  if (!paused && V.readyState >= 2 && ts - lastT > 110) {
+  if (!run || cmode !== 'v') return;
+  if (!paused && !busy && V.videoWidth > 0 && V.videoHeight > 0 && V.readyState >= 2 && ts - lastT > 110) {
     lastT = ts;
-    const vw = V.videoWidth || 960, vh = V.videoHeight || 720;
+    const vw = V.videoWidth, vh = V.videoHeight;
+    if (!cvw.classList.contains('rdy')) {
+      cvw.classList.add('rdy');
+      $('dg').textContent = `${activeCamLbl || 'Kamera'} · ${vw}×${vh} · video`;
+    }
     const tw = Math.min(960, vw), th = Math.round(tw * vh / vw);
     if (ac.width !== tw || ac.height !== th) { ac.width = cv.width = tw; ac.height = cv.height = th; }
-    ax.drawImage(V, 0, 0, tw, th);
-    processOneFrame(false);
+    try {
+      ax.drawImage(V, 0, 0, tw, th);
+      runProcessSafe(false);
+    } catch (err) {
+      $('dg').textContent = 'Kare okuma hatası: ' + (err.message || err);
+    }
   }
   requestAnimationFrame(camLoop);
 }
 
-async function startCam(deviceId) {
+async function startCam(forcedId, manual, autoSwitched) {
   initAudio();
+  const hadStream = !!stream;
   stopCam();
-  try {
-    const constraints = {
-      video: deviceId
-        ? {deviceId: {exact: deviceId}, width: {ideal: 1280}, height: {ideal: 960}}
-        : {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 960}},
-      audio: false
-    };
-    stream = await navigator.mediaDevices.getUserMedia(constraints);
-    V.srcObject = stream;
-    await V.play();
-    run = true; paused = false; cur = null; frameBuf = []; waitGap = 0;
-    $('go').textContent = '⏹ Kamerayı Durdur';
-    stat('Kamera açık — kağıdı 4 köşe kutusuna hizalayın');
+  const gen = ++camGen;
 
-    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
-    if (devs.length > 1) {
-      const sel = $('camsel');
-      sel.style.display = 'inline-block';
-      const activeId = stream.getVideoTracks()[0]?.getSettings()?.deviceId;
-      sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === activeId ? 'selected' : ''}>${esc(d.label || 'Kamera ' + (i+1))}</option>`).join('');
-    }
-    requestAnimationFrame(camLoop);
-  } catch (e) {
-    stat('Kamera açılamadı: ' + e.message, 'var(--wr)');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    const proto = location.protocol;
+    const hint = proto === 'file:'
+      ? 'Dosya doğrudan telefondan (file://) açıldığında kamera engellenir — GitHub Pages / HTTPS veya localhost üzerinden açın ya da Fotoğraf Çek kullanın.'
+      : 'Bu tarayıcıda canlı kamera API kullanılamıyor (HTTPS gerekir). Fotoğraf Çek / Görüntü Yükle kullanabilirsiniz.';
+    stat(hint, 'var(--wr)');
+    $('dg').textContent = 'mediaDevices yok · protokol: ' + proto;
+    return;
   }
+
+  opening = true;
+  $('go').textContent = '⏹ İptal';
+  stat('Kamera başlatılıyor…');
+  $('dg').textContent = '';
+
+  if (hadStream) {
+    await sleep(250);
+    if (gen !== camGen) return;
+  }
+
+  const saved = forcedId || getSavedCam();
+  let devs = [];
+  try {
+    devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  } catch(_) {}
+  if (gen !== camGen) return;
+
+  const hasLabels = devs.some(d => d.label);
+  const tries = [];
+  if (forcedId) {
+    const fd = devs.find(d => d.deviceId === forcedId);
+    tries.push({c: {video: {deviceId: {exact: forcedId}}, audio: false}, lbl: fd?.label ? camTag(fd.label) + fd.label : 'Seçili kamera', id: forcedId});
+    if (!manual) {
+      sortCams(devs.filter(d => d.deviceId && d.deviceId !== forcedId && classifyCam(d.label) !== 2), '').forEach(d => {
+        tries.push({c: {video: {deviceId: {exact: d.deviceId}}, audio: false}, lbl: camTag(d.label) + d.label, id: d.deviceId});
+      });
+    }
+  } else if (hasLabels) {
+    sortCams(devs.filter(d => d.deviceId), saved).forEach(d => {
+      tries.push({c: {video: {deviceId: {exact: d.deviceId}}, audio: false}, lbl: camTag(d.label) + d.label, id: d.deviceId});
+    });
+    tries.push({c: {video: {facingMode: 'environment'}, audio: false}, lbl: 'environment'});
+    tries.push({c: {video: true, audio: false}, lbl: 'varsayılan'});
+  } else {
+    if (saved) tries.push({c: {video: {deviceId: {exact: saved}}, audio: false}, lbl: 'Kayıtlı kamera', id: saved});
+    tries.push({c: {video: {facingMode: 'environment'}, audio: false}, lbl: 'Arka kamera'});
+    tries.push({c: {video: true, audio: false}, lbl: 'Varsayılan kamera'});
+  }
+
+  let s = null, errs = [], chosenLbl = '';
+  for (let i = 0; i < tries.length; i++) {
+    const t = tries[i];
+    try {
+      stat(`Kamera açılıyor (${t.lbl})…`);
+      const waitMs = (!hasLabels && i === 0) ? 25000 : 7000;
+      s = await getStreamWithTimeout(t.c, waitMs);
+      if (gen !== camGen) { s.getTracks().forEach(tr => tr.stop()); return; }
+      chosenLbl = t.lbl;
+      break;
+    } catch (e) {
+      if (gen !== camGen) return;
+      errs.push(`${t.lbl}: ${e.name || 'Hata'} ${e.message || ''}`.trim());
+      if (t.id && t.id === saved && !forcedId) setSavedCam('');
+      if (e.name === 'NotAllowedError' || e.name === 'PermissionDeniedError') break;
+      await sleep(250);
+      if (gen !== camGen) return;
+    }
+  }
+
+  if (!s) {
+    opening = false;
+    run = false;
+    vmode(false);
+    $('go').textContent = '📷 Canlı Kamera';
+    stat('Kamera açılamadı — izinleri kontrol edin veya Fotoğraf Çek kullanın.', 'var(--wr)');
+    $('dg').textContent = errs.join(' | ');
+    if (devs.length) fillCams(devs, '');
+    return;
+  }
+
+  const tr = s.getVideoTracks()[0];
+  const stg = (tr && tr.getSettings) ? tr.getSettings() : {};
+  let allDevs = devs;
+  try {
+    allDevs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  } catch(_) {}
+  if (gen !== camGen) { s.getTracks().forEach(x => x.stop()); return; }
+
+  // İlk izinde ön (selfie) kamera açıldıysa otomatik olarak arka ana kameraya geç
+  if (!manual && !autoSwitched && (classifyCam(tr?.label) === 2 || stg.facingMode === 'user')) {
+    const rears = sortCams(allDevs.filter(d => d.deviceId && d.deviceId !== stg.deviceId && classifyCam(d.label) !== 2), '');
+    if (rears.length) {
+      s.getTracks().forEach(x => x.stop());
+      await sleep(250);
+      if (gen !== camGen) return;
+      return startCam(rears[0].deviceId, false, true);
+    }
+  }
+
+  if (stg.deviceId && (manual || classifyCam(tr?.label) !== 2)) setSavedCam(stg.deviceId);
+  activeCamLbl = tr?.label ? camTag(tr.label) + tr.label : chosenLbl;
+  fillCams(allDevs, stg.deviceId);
+
+  stream = s;
+  opening = false;
+  run = true;
+  paused = false;
+  busy = false;
+  cur = null;
+  frameBuf = [];
+  waitGap = 0;
+  cmode = 'v';
+
+  V.muted = true;
+  V.autoplay = true;
+  V.playsInline = true;
+  V.setAttribute('muted', '');
+  V.setAttribute('playsinline', '');
+  V.setAttribute('webkit-playsinline', '');
+  vmode(true);
+  V.srcObject = s;
+
+  await waitMeta(V, 2500);
+  if (gen !== camGen) return;
+  try {
+    await V.play();
+  } catch (pe) {
+    $('dg').textContent = 'Oynatma uyarısı: ' + (pe.message || pe.name);
+  }
+  if (gen !== camGen) return;
+
+  if (V.videoWidth > 0 && V.videoHeight > 0) {
+    cvw.classList.add('rdy');
+    $('dg').textContent = `${activeCamLbl} · ${V.videoWidth}×${V.videoHeight} · video`;
+  } else {
+    $('dg').textContent = `${activeCamLbl} · görüntü bekleniyor…`;
+  }
+
+  $('go').textContent = '⏹ Kamerayı Durdur';
+  stat('Kamera açık — kağıdı 4 köşe kutusuna hizalayın');
+  requestAnimationFrame(camLoop);
+
+  // 3 sn içinde video karesi gelmezse siyah ekranı önlemek için ImageCapture moduna geç
+  wdT = setTimeout(async () => {
+    if (!run || cmode !== 'v' || paused || gen !== camGen) return;
+    if (V.videoWidth > 0 && V.currentTime > 0) return;
+    const vt = stream && stream.getVideoTracks()[0];
+    if (vt && 'ImageCapture' in window) {
+      try {
+        ic = new ImageCapture(vt);
+        const b = await ic.grabFrame();
+        if (!run || gen !== camGen) { b && b.close && b.close(); return; }
+        if (b) {
+          b.close && b.close();
+          cmode = 'i';
+          vmode(false);
+          $('dg').textContent = `${activeCamLbl} · ImageCapture modu aktif`;
+          stat('Kamera açık (alternatif mod) — kağıdı hizalayın');
+          grabLoop(gen);
+          return;
+        }
+      } catch (ie) {
+        $('dg').textContent = `Video karesi yok (readyState=${V.readyState}, ${V.videoWidth}×${V.videoHeight}) · ImageCapture: ${ie.message || ie.name}`;
+      }
+    } else {
+      $('dg').textContent = `Video karesi yok (readyState=${V.readyState}, ${V.videoWidth}×${V.videoHeight})`;
+    }
+    stat('Kamera görüntüsü siyah kaldı — üstteki listeden başka bir kamera/lens deneyin.', 'var(--am)');
+  }, 3000);
 }
+
 function stopCam() {
+  camGen++;
+  opening = false;
   run = false;
+  busy = false;
+  cmode = '';
+  ic = null;
+  if (wdT) { clearTimeout(wdT); wdT = null; }
+  if (glT) { clearTimeout(glT); glT = null; }
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  try { V.pause(); } catch(_) {}
   V.srcObject = null;
+  vmode(false);
   $('go').textContent = '📷 Canlı Kamera';
 }
-$('go').onclick = () => { if (run) stopCam(); else startCam(); };
-$('camsel').onchange = () => { if ($('camsel').value) startCam($('camsel').value); };
+$('go').onclick = () => { if (run || opening) stopCam(); else startCam(); };
+$('camsel').onchange = () => {
+  const id = $('camsel').value;
+  if (id) { setSavedCam(id); startCam(id, true); }
+};
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && run && cmode === 'v' && !paused && V.srcObject) {
+    V.play().catch(() => {});
+  }
+});
 
 /* ---------- Görüntü Yükleme / Fotoğraf Çekme ---------- */
 $('upbtn').onclick = () => $('fi').click();
@@ -1231,7 +1521,7 @@ $('fi').onchange = $('fc').onchange = e => {
     ax.drawImage(im, 0, 0, w, h);
     cx.drawImage(ac, 0, 0);
     paused = false; qrC = null; qloc = null; qrForce = 0;
-    processOneFrame(true);
+    runProcessSafe(true);
     URL.revokeObjectURL(url);
   };
   im.onerror = () => {
@@ -1372,7 +1662,14 @@ $('rv').onclick = e => {
 function resumeScan() {
   cur = null; paused = false; frameBuf = []; qrForce = 0;
   $('rv').innerHTML = ''; $('mm').innerHTML = '';
-  stat(run ? 'Sıradaki kağıdı köşe kutularına hizalayın' : 'Görüntü yükleyin veya kamerayı başlatın');
+  if (run) {
+    vmode(cmode === 'v');
+    if (cmode === 'v') cx.clearRect(0, 0, cv.width, cv.height);
+    stat('Sıradaki kağıdı köşe kutularına hizalayın');
+  } else {
+    vmode(false);
+    stat('Görüntü yükleyin veya kamerayı başlatın');
+  }
 }
 
 function ok(mode) {
@@ -1407,7 +1704,7 @@ function ok(mode) {
 $('mm').onclick = e => {
   if (e.target.dataset.m === 'fq') {
     qrForce = 1; $('mm').innerHTML = '';
-    if (!run) processOneFrame(true);
+    if (!run) runProcessSafe(true);
   }
 };
 $('dbg').onchange = () => { if (cur && cur.img) paintReview(); };
@@ -1444,7 +1741,7 @@ $('rt').onclick = e => {
       return Array.from({length: co.q}, (_, j) => [s[j] && s[j] !== '-' ? L5.indexOf(s[j]) : -1, 0, -1]);
     });
     cur = {C: S, ids, ans, img: null, ei: i, q: null, it: [], sc: 1};
-    paused = true; tab('scn'); rv();
+    paused = true; tab('scn'); vmode(false); cx.clearRect(0, 0, cv.width, cv.height); rv();
   }
 };
 
