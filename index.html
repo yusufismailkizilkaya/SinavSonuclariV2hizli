@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="viewport-fit=cover,width=device-width, initial-scale=1, viewport-fit=cover">
 <title>EvalBee Tarzı Optik Okuyucu (v2)</title>
 <style>
 :root{
@@ -69,6 +69,36 @@ button,.btn{
 table{width:100%;border-collapse:collapse}
 td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-size:13px}
 #rt{overflow-x:auto}
+
+/* kompakt mobil arayüz */
+body{padding:8px 8px calc(76px + env(safe-area-inset-bottom))}
+header{margin:0;gap:8px}header small{display:none}h1{font-size:15px}.dot{width:8px;height:8px}
+#act{margin:2px 0 8px}
+nav{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;max-width:820px;margin-inline:auto;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--bd);z-index:30}
+nav button{min-height:48px}
+section{padding:10px}
+button,.btn{min-height:42px;justify-content:center}
+.g>*{flex:1 1 auto;margin:0}
+label{margin:8px 0 3px}
+.ex{padding:10px}.ex .g{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:0}.ex .g .pri{grid-column:1/-1}
+.row{grid-template-columns:minmax(0,1fr) 58px 48px 34px 34px 34px;gap:4px}
+summary{cursor:pointer;padding:10px 0;color:var(--mu)}
+#mk{min-height:48px}
+#frm .g,#res .g{position:sticky;top:0;background:var(--cd);padding:6px 0;z-index:5}
+/* okuma */
+body[data-tab=scn] header,body[data-tab=scn] #act{display:none}
+body[data-tab=scn]{padding-top:0;padding-bottom:150px}
+#scn{padding:0;border:0;background:none}
+.cvw{margin:0 -8px;border-radius:0;border-width:0;min-height:62vh}
+.cvw:not(.live) #cv{width:auto;max-width:100%;max-height:68vh;margin:auto}
+#st{margin:6px 0;padding:8px}
+#go{flex-basis:100%;min-height:50px}
+.c{width:40px;height:40px;min-height:40px;flex:none!important}
+.qg{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
+.q{display:flex;align-items:center;gap:4px}
+.bar{position:fixed;left:0;right:0;bottom:calc(61px + env(safe-area-inset-bottom));max-width:820px;margin:auto;display:flex;gap:8px;padding:8px;background:var(--cd);border-top:1px solid var(--bd);z-index:25}
+.bar button{min-height:56px;flex:1}.bar .pri{flex:2.5;font-size:17px}
+.mm{scroll-margin-top:8px}
 @page{size:A4;margin:0}
 @media print{
   body *{visibility:hidden}
@@ -77,7 +107,7 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
 }
 </style>
 </head>
-<body>
+<body data-tab="exm">
 <header>
   <span class="dot"></span>
   <div>
@@ -139,15 +169,15 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
     <canvas id="cv" width="960" height="720"></canvas>
   </div>
   <div id="st">Kamerayı başlatın veya form görseli yükleyin.</div>
-  <div id="dg" class="mu" style="font-size:11px;margin-bottom:6px"></div>
-  <div class="g">
+    <div class="g">
     <button class="pri" id="go">📷 Canlı Kamera</button>
     <select id="camsel" style="width:auto;max-width:210px;display:none"></select>
     <label class="btn">📸 Fotoğraf Çek<input type="file" id="fc" accept="image/*" capture="environment" style="display:none"></label>
     <button id="upbtn">🖼 Görüntü Yükle</button>
     <input type="file" id="fi" accept="image/*" style="display:none">
-    <button id="snd">🔊 Ses: Açık</button>
-  </div>
+    </div>
+  <details><summary>⚙ Okuma ayarları</summary>
+  <div class="g"><button id="snd">🔊 Ses: Açık</button></div>
   <div class="g" style="gap:14px">
     <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:var(--fg);cursor:pointer">
       <input type="checkbox" id="auto" style="width:auto">
@@ -158,13 +188,17 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
       Skorları göster
     </label>
   </div>
+  <div id="dg" class="mu" style="font-size:11px"></div>
+  </details>
   <div id="rv"></div>
 </section>
 
 <section id="res">
+  <div id="kw" class="warn"></div>
   <div id="rt"></div>
   <div class="g">
-    <button class="pri" id="ecsv">CSV Oluştur</button>
+    <button class="pri" id="dlx">⬇ Excel İndir</button>
+    <button id="ecsv">CSV Oluştur</button>
     <button id="dlcsv">⬇ CSV İndir</button>
     <button id="ejs">JSON Oluştur</button>
     <button id="cp">Kopyala</button>
@@ -175,6 +209,7 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -198,9 +233,10 @@ const save = () => { try { localStorage.setItem('evalbee_omr_v1', JSON.stringify
 
 /* ---------- Sekmeler ---------- */
 function tab(t) {
+  document.body.dataset.tab = t; scrollTo(0, 0);
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === t));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  if (t === 'res') rres();
+  if (t === 'res') { rres(); keyOk(); }
   if (t === 'exm') rex();
   if (t === 'frm') rf();
   ra();
@@ -1623,11 +1659,11 @@ function rv() {
   let s = banner + `<p><b>Öğrenci No:</b> ${esc(no)} ${ad ? `<span style="color:var(--gl)">→ ${esc(ad)}</span>` : ''}</p>`;
   s += `<div class="g">${ids.map((x, j) => cell(x, -1, j, 10)).join('')}</div>`;
   C.courses.forEach((co, i) => {
-    s += `<p><b>${esc(co.n)}</b></p><div class="g">` + ans[i].map((x, j) => `<span class="qn">${j+1}</span>` + cell(x, i, j, co.o)).join('') + `</div>`;
+    s += `<p><b>${esc(co.n)}</b></p><div class="qg">` + ans[i].map((x, j) => `<span class="q"><span class="qn">${j+1}</span>` + cell(x, i, j, co.o) + `</span>`).join('') + `</div>`;
   });
   $('rv').innerHTML = s + `
     <p class="mu">Düzeltmek için hücreye dokunun. Sarı: temiz · turuncu: silik/silgi izli · kırmızı: çift/belirsiz işaret</p>
-    <div class="g">
+    <div class="bar">
       <button class="pri" id="ok">${cur.ei != null ? '✓ Kaydet' : '✓ Onayla ve Sıradaki'}</button>
       <button id="rt2">${cur.ei != null ? 'İptal' : '↺ Tekrar Oku'}</button>
     </div>`;
@@ -1686,6 +1722,7 @@ function ok(mode) {
   const idx = /^\d+$/.test(r.no) ? S.res.findIndex(x => x.no === r.no) : -1;
   if (idx >= 0 && !mode) {
     $('rv').insertAdjacentHTML('afterbegin', `<div class="mm"><b>⚠ ${esc(r.no)} numaralı öğrenci zaten okunmuş.</b><div class="g"><button class="pri" data-d="ow">Üzerine Yaz</button><button data-d="nw">Yeni Ekle</button><button data-d="cn">İptal</button></div></div>`);
+    $('rv').firstElementChild.scrollIntoView({block: 'center'});
     return;
   }
   if (idx >= 0 && mode === 'ow') S.res[idx] = r; else S.res.push(r);
@@ -1745,11 +1782,43 @@ $('rt').onclick = e => {
   }
 };
 
-const makeCsv = () => {
-  const cs = S.res.length ? S.res[0].ders.map(d => d.ad) : S.courses.map(c => c.n);
-  return ['ogrenci_no,ad_soyad,zaman,' + cs.map(c => '"' + c.replace(/"/g,'""') + '"').join(',')]
-    .concat(S.res.map(r => `${r.no},"${(r.ad||'').replace(/"/g,'""')}",${new Date(r.t).toISOString()},${r.ders.map(d => d.cevap).join(',')}`))
-    .join('\n');
+// Reports şablonu: Exam, Roll No, ... Q n Options / Key / Marks
+const PENALTY = 0.25;
+const num = n => Number.isInteger(n) ? n.toFixed(1) : String(n);
+const makeTable = () => {
+  const cs = S.courses, key = (S.key || '').toUpperCase().replace(/[^A-F]/g, '');
+  const nq = cs.reduce((a, c) => a + c.q, 0);
+  const rows = S.res.map(r => {
+    let i = 0, d = 0, y = 0, b = 0, total = 0;
+    const qs = [], subs = cs.map((c, ci) => {
+      let sum = 0;
+      for (let j = 0; j < c.q; j++, i++) {
+        const a = ((r.ders[ci] || {}).cevap || '')[j], o = a && a !== '-' ? a : '', k = key[i] || '';
+        let m = 0;
+        if (!o) b++; else if (k && o === k) { d++; m = 1; } else if (k) { y++; m = -PENALTY; }
+        sum += m; qs.push(o, k, num(m));
+      }
+      total += sum; return num(sum);
+    });
+    const no = r.no.replace(/^[?0]+/, '').padStart(5, '0');
+    return {total, row: [S.name, no, r.ad || rosterMap()[+no] || '', num(total), '', '', String(d), String(y), String(b), ...subs, ...qs]};
+  }).sort((a, b) => b.total - a.total);
+  rows.forEach(x => x.row[5] = String(1 + rows.filter(z => z.total > x.total).length));
+  const head = ['Exam', 'Roll No', 'Name', 'Total Marks', 'Grade', 'Rank', 'Correct Answers', 'Incorrect Answers', 'Not attempted', ...cs.map(c => c.n)];
+  for (let n = 1; n <= nq; n++) head.push(`Q ${n} Options`, `Q ${n} Key`, `Q ${n} Marks`);
+  return [head, ...rows.map(x => x.row)];
+};
+const makeCsv = () => makeTable().map(r => r.map(v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(',')).join('\n');
+const keyOk = () => {
+  const need = S.courses.reduce((a, c) => a + c.q, 0), have = (S.key || '').toUpperCase().replace(/[^A-F]/g, '').length;
+  $('kw').textContent = have === need ? '' : `⚠ Cevap anahtarında ${have} cevap var, ${need} olmalı. Puanlar eksik veya hatalı çıkar.`;
+};
+$('dlx').onclick = () => {
+  keyOk();
+  if (!window.XLSX) { $('kw').textContent = 'Excel kütüphanesi yüklenemedi. İnternete bağlanın veya CSV indirin.'; return; }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(makeTable()), 'Reports');
+  XLSX.writeFile(wb, (S.name || 'sonuclar').replace(/[\\/:*?"<>|]/g, '_') + '.xlsx');
 };
 $('ecsv').onclick = () => $('out').value = makeCsv();
 $('dlcsv').onclick = () => {
