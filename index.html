@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EvalBee Tarzı Optik Okuyucu</title>
+<title>EvalBee Tarzı Optik Okuyucu (v2)</title>
 <style>
 :root{
   color-scheme:dark;
@@ -55,12 +55,12 @@ button,.btn{
 #sheet{background:#fff;color:#000;border:1px solid var(--bd);margin-top:10px;overflow-x:auto}
 #sheet svg{width:100%;height:auto;display:block}
 .cvw{position:relative;background:#000;border-radius:12px;overflow:hidden;min-height:240px;border:1px solid var(--bd)}
-#vid{display:none;width:100%;height:auto;background:#000}
-#cv{width:100%;display:block;position:relative;left:0;top:0;z-index:2;background:transparent}
+#vid{display:none;width:100%;height:auto}
+#cv{width:100%;display:block;position:relative;z-index:2}
 #st{margin:8px 0;padding:10px;border-radius:8px;background:var(--bg);font-weight:600;border-left:4px solid var(--gl)}
 .qn{font-size:11px;color:var(--mu);width:22px;text-align:right;display:inline-block}
 .c{width:32px;height:32px;padding:0;justify-content:center;font-weight:700}
-.c.s1{background:var(--am);color:#000}
+.c.s1{background:#ff9500;color:#000}
 .c.s2{background:var(--wr);color:#fff}
 .c.s3{opacity:.55}
 table{width:100%;border-collapse:collapse}
@@ -70,7 +70,7 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
 @media print{
   body *{visibility:hidden}
   #sheet,#sheet *{visibility:visible}
-  #sheet{position:absolute;left:0;top:0;width:210mm;border:0;margin:0}
+  #sheet{position:absolute;left:0;top:0;width:210mm;border:0;margin:0;overflow:visible}
 }
 </style>
 </head>
@@ -79,7 +79,7 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
   <span class="dot"></span>
   <div>
     <h1>EvalBee Tarzı Optik Okuyucu</h1>
-    <small>4 Köşe Hizalama · QR Yapı Okuma · 3 Halkalı Baloncuk Analizi · Çoklu Kare Konsensüs</small>
+    <small>4 Köşe Hizalama · Coons-Patch Eğrilik · 85. Yüzdelik Gölge Normalizasyonu · QR &amp; Konsensüs</small>
   </div>
 </header>
 <div id="act"></div>
@@ -145,10 +145,14 @@ td,th{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;font-siz
     <input type="file" id="fi" accept="image/*" style="display:none">
     <button id="snd">🔊 Ses: Açık</button>
   </div>
-  <div class="g">
+  <div class="g" style="gap:14px">
     <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:var(--fg);cursor:pointer">
       <input type="checkbox" id="auto" style="width:auto">
-      Temiz okumayı otomatik kaydet, ses çal ve sıradaki kağıda geç
+      Temiz okumayı otomatik kaydet ve sıradaki kağıda geç
+    </label>
+    <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:12px;color:var(--mu);cursor:pointer">
+      <input type="checkbox" id="dbg" style="width:auto">
+      Skorları göster
     </label>
   </div>
   <div id="rv"></div>
@@ -243,7 +247,6 @@ $('ic').oninput = e => { S.idCols = Math.max(1, Math.min(12, +e.target.value || 
 $('mk').onclick = () => { S.formed = true; save(); tab('frm'); };
 
 /* ---------- A4 Form Yerleşimi (mm) & QR Kod ---------- */
-// 4 büyük köşe işaretçisi + kenar/orta referans kareleri (EvalBee marker grid mantığı)
 const CORNERS = [[12, 12], [198, 12], [12, 285], [198, 285]];
 const EXTRA_FID = [
   [105, 12], [105, 285],
@@ -251,7 +254,6 @@ const EXTRA_FID = [
   [12, 80], [12, 148], [12, 216],
   [198, 80], [198, 148], [198, 216]
 ];
-const ALL_FID = CORNERS.concat(EXTRA_FID);
 
 function lay(C) {
   const it = [], lb = [], R0 = 112, mo = Math.max(...C.courses.map(c => c.o));
@@ -279,12 +281,12 @@ function lay(C) {
     if (em) {
       const x0 = 17 + Math.max(0, (176 - used * W) / 2);
       pl.forEach(p => {
-        const y = R0 + p.r * RH, cx = x0 + p.col * W;
-        if (p.b) lb.push({x: cx, y, t: p.t, b: 1});
+        const y = R0 + p.r * RH, cx0 = x0 + p.col * W;
+        if (p.b) lb.push({x: cx0, y, t: p.t, b: 1});
         else {
-          lb.push({x: cx + 8 * s, y, t: p.q + 1, f: 2.4 * s});
+          lb.push({x: cx0 + 8 * s, y, t: p.q + 1, f: 2.4 * s});
           for (let o = 0; o < p.o; o++) {
-            it.push({k:'q', ci: p.ci, q: p.q, o, r: 2 * s, f: 2.2 * s, x: cx + 11 * s + o * 6 * s, y});
+            it.push({k:'q', ci: p.ci, q: p.q, o, r: 2 * s, f: 2.2 * s, x: cx0 + 11 * s + o * 6 * s, y});
           }
         }
       });
@@ -307,29 +309,25 @@ function parseQR(t) {
   const p = t.split('|');
   if (p.length < 5) return null;
   try {
-    return {
-      uid: p[1],
-      name: decodeURIComponent(p[2]),
-      idCols: +p[3],
-      courses: p[4].split(';').map(x => {
-        const a = x.split(',');
-        return {n: decodeURIComponent(a[0]), q: +a[1], o: +a[2]};
-      })
-    };
+    const idCols = +p[3];
+    const courses = p[4].split(';').map(x => {
+      const a = x.split(',');
+      return {n: decodeURIComponent(a[0]), q: +a[1], o: +a[2]};
+    }).filter(c => c.n && Number.isFinite(c.q) && c.q > 0 && Number.isFinite(c.o) && c.o >= 2 && c.o <= 6);
+    if (!Number.isFinite(idCols) || idCols < 1 || idCols > 12 || !courses.length) return null;
+    return {uid: p[1], name: decodeURIComponent(p[2]), idCols, courses};
   } catch(_) { return null; }
 }
 
 let SVGT = '';
 function rf() {
   const {it, lb, warn} = lay(S);
-  $('wn').textContent = warn;
+  const warnings = warn ? [warn] : [];
   let s = `<svg width="210mm" height="297mm" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif">`;
   s += `<rect width="210" height="297" fill="#fff"/>`;
-  // 4 köşe büyük siyah kare (10x10mm) — EvalBee tarzı net tespit için
   CORNERS.forEach(([x, y]) => {
     s += `<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="#000"/>`;
   });
-  // Yardımcı kenar işaretçileri (7x7mm)
   EXTRA_FID.forEach(([x, y]) => {
     s += `<rect x="${x-3.5}" y="${y-3.5}" width="7" height="7" fill="#000"/>`;
   });
@@ -337,20 +335,25 @@ function rf() {
   s += `<text x="22" y="34" font-size="3">Ad Soyad: ..................................................</text>`;
   s += `<text x="22" y="43" font-size="3">Sınıf / Salon: ..............................</text>`;
   s += `<text x="22" y="52" font-size="2.6" fill="#444">ÖĞRENCİ NUMARASI</text>`;
-  // QR Kod (sağ üst)
   if (typeof qrcode === 'function') {
-    const q = qrcode(0, 'M');
-    q.addData(ser(S));
-    q.make();
-    const n = q.getModuleCount(), m = 34 / n;
-    s += `<rect x="150" y="26" width="38" height="38" fill="#fff"/>`;
-    for (let r = 0; r < n; r++) {
-      for (let c = 0; c < n; c++) {
-        if (q.isDark(r, c)) {
-          s += `<rect x="${(152 + c * m).toFixed(2)}" y="${(28 + r * m).toFixed(2)}" width="${(m + 0.04).toFixed(2)}" height="${(m + 0.04).toFixed(2)}" fill="#000"/>`;
+    try {
+      const q = qrcode(0, 'M');
+      q.addData(ser(S));
+      q.make();
+      const n = q.getModuleCount(), m = 34 / n;
+      s += `<rect x="150" y="26" width="38" height="38" fill="#fff"/>`;
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (q.isDark(r, c)) {
+            s += `<rect x="${(152 + c * m).toFixed(2)}" y="${(28 + r * m).toFixed(2)}" width="${(m + 0.04).toFixed(2)}" height="${(m + 0.04).toFixed(2)}" fill="#000"/>`;
+          }
         }
       }
+    } catch (e) {
+      warnings.push('QR kod üretilemedi (ders sayısı/adları QR sınırını aşmış olabilir).');
     }
+  } else {
+    warnings.push('QR kod kütüphanesi yüklenemedi (internet bağlantısı gerekir).');
   }
   lb.forEach(l => {
     s += l.b
@@ -362,6 +365,7 @@ function rf() {
     s += `<text x="${b.x}" y="${b.y + 0.8}" font-size="${b.f || 2.2}" fill="#999" text-anchor="middle">${b.k === 'i' ? b.d : L5[b.o]}</text>`;
   });
   s += `</svg>`;
+  $('wn').textContent = warnings.join(' · ');
   $('sheet').innerHTML = s;
   SVGT = s;
 }
@@ -419,7 +423,7 @@ function beep(k) {
   } catch(_) {}
 }
 
-/* ---------- EvalBee Tarzı OMR Görüntü İşleme Motoru ---------- */
+/* ---------- Hibrit OMR Görüntü İşleme Motoru ---------- */
 const V = $('vid'), cv = $('cv'), cx = cv.getContext('2d', {willReadFrequently: true});
 const ac = document.createElement('canvas'), ax = ac.getContext('2d', {willReadFrequently: true});
 ac.width = 960; ac.height = 720;
@@ -430,10 +434,31 @@ let frameBuf = [], waitGap = 0, gapN = 0, lastMsg = '';
 let BD = null, bdBusy = false;
 try { if ('BarcodeDetector' in window) BD = new BarcodeDetector({formats: ['qr_code']}); } catch(_) {}
 
+// Yeniden kullanılabilir tamponlar (canlı kamerada GC yükünü önler)
+let _bufCap = 0, _iiCap = 0;
+let _dGray = null, _II = null, _B = null, _st = null;
+const _hist = new Int32Array(256);
+
+function ensureWorkBufs(dw, dh) {
+  const n = dw * dh;
+  if (n > _bufCap) {
+    _bufCap = n;
+    _dGray = new Float32Array(n);
+    _B = new Uint8Array(n);
+    _st = new Int32Array(n);
+  }
+  const ni = (dw + 1) * (dh + 1);
+  if (ni > _iiCap) {
+    _iiCap = ni;
+    _II = new Float32Array(ni);
+  }
+}
+
 const stat = (t, c) => { $('st').textContent = t; $('st').style.color = c || ''; };
 const autoOn = () => !!($('auto') && $('auto').checked);
+const dbgOn = () => !!($('dbg') && $('dbg').checked);
 
-// M30.java karşılığı: RGBA dizisinden koyuluk (0.0 = beyaz, 1.0 = siyah) matrisi
+// RGBA -> koyuluk matrisi (0.0 = beyaz, 1.0 = siyah)
 function buildDarkness(rgba, w, h) {
   const dark = new Float32Array(w * h);
   for (let i = 0, j = 0; i < dark.length; i++, j += 4) {
@@ -443,122 +468,202 @@ function buildDarkness(rgba, w, h) {
   return dark;
 }
 
-// L30.C() karşılığı: Lokal adaptif koyuluk eşiği
-function localThreshold(dark, w, h, cx0, cy0, bw, bh, baseBias) {
-  const x0 = Math.max(1, Math.floor(cx0 - bw / 2)), x1 = Math.min(w - 2, Math.ceil(cx0 + bw / 2));
-  const y0 = Math.max(1, Math.floor(cy0 - bh / 2)), y1 = Math.min(h - 2, Math.ceil(cy0 + bh / 2));
-  if (x1 <= x0 || y1 <= y0) return 0.55;
-  const stepX = Math.max(1, Math.floor((x1 - x0) / 14));
-  const stepY = Math.max(1, Math.floor((y1 - y0) / 14));
-  let sum = 0, maxD = 0, cnt = 0;
-  for (let y = y0; y <= y1; y += stepY) {
-    const ro = y * w;
-    for (let x = x0; x <= x1; x += stepX) {
-      const v = dark[ro + x];
-      if (v > maxD) maxD = v;
-      sum += v;
+// 85. yüzdelik yerel kâğıt parlaklık ızgarası (sert gölge ve eğimi sıfırlar)
+function buildBgFromDark(dark, w, h, tile = 28) {
+  const gw = Math.ceil(w / tile), gh = Math.ceil(h / tile);
+  const grid = new Float32Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) {
+    const y0 = gy * tile, y1 = Math.min(h, y0 + tile);
+    for (let gx = 0; gx < gw; gx++) {
+      const x0 = gx * tile, x1 = Math.min(w, x0 + tile);
+      _hist.fill(0);
+      let cnt = 0;
+      for (let y = y0; y < y1; y++) {
+        const ro = y * w;
+        for (let x = x0; x < x1; x++) {
+          let lum = Math.round((1.0 - dark[ro + x]) * 255);
+          if (lum < 0) lum = 0; else if (lum > 255) lum = 255;
+          _hist[lum]++;
+          cnt++;
+        }
+      }
+      const target = Math.ceil(cnt * 0.85);
+      let acc = 0, p85 = 255;
+      for (let v = 0; v < 256; v++) {
+        acc += _hist[v];
+        if (acc >= target) { p85 = v; break; }
+      }
+      grid[gy * gw + gx] = Math.max(35 / 255, p85 / 255);
+    }
+  }
+  return {grid, gw, gh, tile};
+}
+
+function samplePaper(bg, x, y) {
+  const {grid, gw, gh, tile} = bg;
+  const fx = Math.max(0, Math.min(gw - 1, (x - tile * 0.5) / tile));
+  const fy = Math.max(0, Math.min(gh - 1, (y - tile * 0.5) / tile));
+  const x0 = Math.floor(fx), y0 = Math.floor(fy);
+  const x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1);
+  const tx = fx - x0, ty = fy - y0;
+  const top = grid[y0 * gw + x0] * (1 - tx) + grid[y0 * gw + x1] * tx;
+  const bot = grid[y1 * gw + x0] * (1 - tx) + grid[y1 * gw + x1] * tx;
+  return top * (1 - ty) + bot * ty;
+}
+
+// Bölme tabanlı + doluluk oranlı baloncuk skoru (basılı harfleri ve silgi izini bastırır)
+function scoreBubbleNorm(dark, bg, w, h, px, py, rPx) {
+  const r = Math.max(3, rPx);
+  if (!Number.isFinite(px) || !Number.isFinite(py) || px - r < 0 || py - r < 0 || px + r >= w || py + r >= h) {
+    return {net: 0, meanDark: 0, fillRatio: 0, oob: true};
+  }
+  const r2 = r * r;
+  const x0 = Math.floor(px - r), x1 = Math.ceil(px + r);
+  const y0 = Math.floor(py - r), y1 = Math.ceil(py + r);
+  let sum = 0, hits = 0, cnt = 0;
+
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - py, ro = y * w;
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - px;
+      if (dx * dx + dy * dy > r2) continue;
+      const paper = samplePaper(bg, x, y);
+      const lum = 1.0 - dark[ro + x];
+      let d = (paper - lum) / paper;
+      if (d < 0) d = 0; else if (d > 1) d = 1;
+      sum += d;
+      if (d > 0.30) hits++;
       cnt++;
     }
   }
-  const mean = sum / (cnt || 1);
-  const thr = (baseBias + 0.2) * (maxD - mean) + mean;
-  return Math.max(baseBias + 0.25, Math.min(0.85, thr));
+  if (!cnt) return {net: 0, meanDark: 0, fillRatio: 0, oob: true};
+  const meanDark = sum / cnt;
+  const fillRatio = hits / cnt;
+  return {net: 0.65 * meanDark + 0.35 * fillRatio, meanDark, fillRatio, oob: false};
 }
 
-// L30.D() + L30.S() karşılığı: İşaretçi merkezini bul ve dolu kare + beyaz çerçeve doğrula
-function refineSquareMarker(dark, w, h, x0, y0, rEst, thr) {
-  const r = Math.max(4, Math.round(rEst));
-  if (x0 < r || y0 < r || x0 >= w - r || y0 >= h - r) return null;
-  let up = 0, dn = 0, lf = 0, rt = 0;
-  for (let i = 0; i < r * 2; i++) {
-    if (y0 - i >= 0 && dark[(y0 - i) * w + x0] > thr) up = i; else if (i > 2) break;
-  }
-  for (let i = 0; i < r * 2; i++) {
-    if (y0 + i < h && dark[(y0 + i) * w + x0] > thr) dn = i; else if (i > 2) break;
-  }
-  for (let i = 0; i < r * 2; i++) {
-    if (x0 - i >= 0 && dark[y0 * w + (x0 - i)] > thr) lf = i; else if (i > 2) break;
-  }
-  for (let i = 0; i < r * 2; i++) {
-    if (x0 + i < w && dark[y0 * w + (x0 + i)] > thr) rt = i; else if (i > 2) break;
-  }
-  const cx1 = Math.round(x0 + (rt - lf) / 2);
-  const cy1 = Math.round(y0 + (dn - up) / 2);
-  const sz = Math.max(r, Math.max(up + dn + 1, lf + rt + 1));
-  if (sz < 5 || sz > Math.min(w, h) * 0.12) return null;
+// Satır/sütun karar fonksiyonu: [seçilenIdx, durum, ikinciIdx]
+// durum: 0 = temiz (sarı), 1 = silik/ağır silgi izli (turuncu), 2 = çift/çoklu/belirsiz (kırmızı)
+function pickGroup(items) {
+  if (!items.length) return [-1, 0, -1];
+  const n = items.length;
+  const scores = items.map(b => b.net);
+  const ranked = scores.map((s, i) => ({i, s})).sort((a, b) => b.s - a.s);
+  const asc = scores.slice().sort((a, b) => a - b);
+  const i1 = ranked[0].i, s1 = ranked[0].s;
+  const i2 = n > 1 ? ranked[1].i : -1, s2 = n > 1 ? ranked[1].s : 0;
 
-  // İç doluluk > %60 ve dış halka beyaz kontrolü (L30.S)
-  const half = Math.max(2, Math.floor(sz * 0.4));
-  let inDark = 0, inTot = 0;
-  for (let y = cy1 - half; y <= cy1 + half; y++) {
-    if (y < 0 || y >= h) continue;
-    for (let x = cx1 - half; x <= cx1 + half; x++) {
-      if (x < 0 || x >= w) continue;
-      inTot++;
-      if (dark[y * w + x] > thr) inDark++;
-    }
-  }
-  if (!inTot || inDark / inTot < 0.62) return null;
+  // 2 şıklı (D/Y) sorularda taban en düşük şık; 6+ (öğrenci no) için 3. en düşük
+  const base = n <= 2 ? asc[0] : (n >= 6 ? asc[Math.min(2, n - 1)] : asc[1]);
+  const rel1 = s1 - base, rel2 = s2 - base, gap = s1 - s2;
 
-  // Çevresindeki 2x çerçeve oranı kontrolü (QR kod içindeki kareleri elemek için)
-  const outer = Math.floor(sz * 1.15);
-  let outDark = 0, outTot = 0;
-  for (let y = Math.max(0, cy1 - outer); y <= Math.min(h - 1, cy1 + outer); y += 2) {
-    for (let x = Math.max(0, cx1 - outer); x <= Math.min(w - 1, cx1 + outer); x += 2) {
-      if (Math.abs(x - cx1) <= half + 2 && Math.abs(y - cy1) <= half + 2) continue;
-      outTot++;
-      if (dark[y * w + x] > thr) outDark++;
-    }
+  // 1) Mutlak koyu çift/çoklu işaretleme (tüm şıklar karalanmışsa bile yakalar)
+  if (n >= 2 && s2 >= 0.46 && (n === 2 || rel2 >= 0.20 || s2 >= 0.55)) {
+    return [i1, 2, i2];
   }
-  if (outTot > 0 && outDark / outTot > 0.35) return null;
-
-  return {x: cx1, y: cy1, sz};
+  // 2) Boş satır
+  if (s1 < 0.34 || rel1 < 0.16) {
+    return [-1, 0, -1];
+  }
+  // 3) Göreceli yakın çift/çoklu işaret
+  if (n >= 2 && ((rel2 >= 0.26 && gap < 0.25) || (rel2 >= 0.22 && gap < 0.16))) {
+    return [i1, 2, i2];
+  }
+  // 4) Net tek işaret (hafif silgi lekesi temiz geçer; ağır silgi izi turuncu uyarı verir)
+  if (s1 >= 0.44 && rel1 >= 0.28 && gap >= 0.18) {
+    return [i1, rel2 >= 0.18 ? 1 : 0, rel2 >= 0.18 ? i2 : -1];
+  }
+  // 5) Silik / sınırda tek işaret
+  return [i1, 1, -1];
 }
 
-// İntegral görüntü ile lokal adaptif eşik + beyaz çerçeveli kare işaretçi tespiti
+// Küçültülmüş görüntüde işaretçi tespiti + tam çözünürlükte merkez iyileştirme (mobil hızı için)
+function refineMarkerCentroid(dark, w, h, fx, fy, estSz) {
+  const half = Math.max(4, Math.round(estSz * 0.72));
+  const x0 = Math.max(0, Math.floor(fx - half)), x1 = Math.min(w - 1, Math.ceil(fx + half));
+  const y0 = Math.max(0, Math.floor(fy - half)), y1 = Math.min(h - 1, Math.ceil(fy + half));
+  let mn = 1, mx = 0;
+  for (let y = y0; y <= y1; y += 2) {
+    const ro = y * w;
+    for (let x = x0; x <= x1; x += 2) {
+      const v = dark[ro + x];
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+  }
+  if (mx - mn < 0.20) return {x: fx, y: fy};
+  const thr = mn + (mx - mn) * 0.52;
+  let sx = 0, sy = 0, sw = 0;
+  for (let y = y0; y <= y1; y++) {
+    const ro = y * w;
+    for (let x = x0; x <= x1; x++) {
+      const v = dark[ro + x];
+      if (v >= thr) {
+        sx += x; sy += y; sw++;
+      }
+    }
+  }
+  if (sw < 10) return {x: fx, y: fy};
+  return {x: sx / sw, y: sy / sw};
+}
+
 function findAllSquareMarkers(dark, w, h) {
-  const R = Math.max(18, Math.round(Math.min(w, h) * 0.042));
-  const w1 = w + 1;
-  const II = new Float32Array(w1 * (h + 1));
-  for (let y = 0; y < h; y++) {
+  const scale = Math.min(1, 640 / Math.max(w, h));
+  const dw = Math.max(64, Math.round(w * scale));
+  const dh = Math.max(64, Math.round(h * scale));
+  const invX = w / dw, invY = h / dh;
+  ensureWorkBufs(dw, dh);
+
+  for (let y = 0; y < dh; y++) {
+    const sy = Math.min(h - 1, Math.floor(y * invY)) * w;
+    const dy = y * dw;
+    for (let x = 0; x < dw; x++) {
+      _dGray[dy + x] = dark[sy + Math.min(w - 1, Math.floor(x * invX))];
+    }
+  }
+
+  const R = Math.max(12, Math.round(Math.min(dw, dh) * 0.042));
+  const w1 = dw + 1;
+  _II.fill(0, 0, w1 * (dh + 1));
+  for (let y = 0; y < dh; y++) {
     let rowSum = 0;
-    const ro = y * w, iro = (y + 1) * w1, iprev = y * w1;
-    for (let x = 0; x < w; x++) {
-      rowSum += dark[ro + x];
-      II[iro + x + 1] = II[iprev + x + 1] + rowSum;
+    const ro = y * dw, iro = (y + 1) * w1, iprev = y * w1;
+    for (let x = 0; x < dw; x++) {
+      rowSum += _dGray[ro + x];
+      _II[iro + x + 1] = _II[iprev + x + 1] + rowSum;
     }
   }
-  const B = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
-    const ro = y * w, i0 = y0 * w1, i1 = y1 * w1;
-    for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+
+  for (let y = 0; y < dh; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(dh, y + R + 1);
+    const ro = y * dw, i0 = y0 * w1, i1 = y1 * w1;
+    for (let x = 0; x < dw; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(dw, x + R + 1);
       const area = (x1 - x0) * (y1 - y0);
-      const mean = (II[i1 + x1] - II[i0 + x1] - II[i1 + x0] + II[i0 + x0]) / area;
-      B[ro + x] = dark[ro + x] > mean + 0.14 ? 1 : 0;
+      const mean = (_II[i1 + x1] - _II[i0 + x1] - _II[i1 + x0] + _II[i0 + x0]) / area;
+      _B[ro + x] = _dGray[ro + x] > mean + 0.14 ? 1 : 0;
     }
   }
 
-  const st = new Int32Array(w * h);
   const candidates = [];
-  const minSz = Math.max(7, Math.round(Math.min(w, h) * 0.01));
-  const maxSz = Math.round(Math.min(w, h) * 0.11);
+  const minSz = Math.max(5, Math.round(Math.min(dw, dh) * 0.011));
+  const maxSz = Math.round(Math.min(dw, dh) * 0.12);
+  const totPix = dw * dh;
 
-  for (let i = 0; i < w * h; i++) {
-    if (B[i] !== 1) continue;
-    let sp = 0, a = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
-    st[sp++] = i;
-    B[i] = 2;
+  for (let i = 0; i < totPix; i++) {
+    if (_B[i] !== 1) continue;
+    let sp = 0, a = 0, x0 = dw, x1 = 0, y0 = dh, y1 = 0;
+    _st[sp++] = i;
+    _B[i] = 2;
     while (sp) {
-      const p = st[--sp], x = p % w, y = (p / w) | 0;
+      const p = _st[--sp], x = p % dw, y = (p / dw) | 0;
       a++;
       if (x < x0) x0 = x; if (x > x1) x1 = x;
       if (y < y0) y0 = y; if (y > y1) y1 = y;
-      if (x > 0 && B[p - 1] === 1) { B[p - 1] = 2; st[sp++] = p - 1; }
-      if (x < w - 1 && B[p + 1] === 1) { B[p + 1] = 2; st[sp++] = p + 1; }
-      if (y > 0 && B[p - w] === 1) { B[p - w] = 2; st[sp++] = p - w; }
-      if (y < h - 1 && B[p + w] === 1) { B[p + w] = 2; st[sp++] = p + w; }
+      if (x > 0 && _B[p - 1] === 1) { _B[p - 1] = 2; _st[sp++] = p - 1; }
+      if (x < dw - 1 && _B[p + 1] === 1) { _B[p + 1] = 2; _st[sp++] = p + 1; }
+      if (y > 0 && _B[p - dw] === 1) { _B[p - dw] = 2; _st[sp++] = p - dw; }
+      if (y < dh - 1 && _B[p + dw] === 1) { _B[p + dw] = 2; _st[sp++] = p + dw; }
     }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
     if (bw < minSz || bw > maxSz || bh < minSz || bh > maxSz) continue;
@@ -566,52 +671,27 @@ function findAllSquareMarkers(dark, w, h) {
     if (asp < 0.55 || asp > 1.8) continue;
     if (a / (bw * bh) < 0.52) continue;
 
-    // Beyaz çevre kontrolü (QR kod modüllerini ve yazıları ele)
-    const cx1 = (x0 + x1) / 2, cy1 = (y0 + y1) / 2;
-    const pad = Math.max(4, Math.round(Math.max(bw, bh) * 0.45));
-    const hx0 = Math.max(0, x0 - pad), hx1 = Math.min(w - 1, x1 + pad);
-    const hy0 = Math.max(0, y0 - pad), hy1 = Math.min(h - 1, y1 + pad);
+    // Beyaz çevre kontrolü (QR kod iç karelerini ve yazıları eler)
+    const pad = Math.max(3, Math.round(Math.max(bw, bh) * 0.45));
+    const hx0 = Math.max(0, x0 - pad), hx1 = Math.min(dw - 1, x1 + pad);
+    const hy0 = Math.max(0, y0 - pad), hy1 = Math.min(dh - 1, y1 + pad);
     let ringB = 0, ringTot = 0;
     for (let y = hy0; y <= hy1; y += 2) {
       for (let x = hx0; x <= hx1; x += 2) {
         if (x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1) continue;
         ringTot++;
-        if (B[y * w + x] !== 0) ringB++;
+        if (_B[y * dw + x] !== 0) ringB++;
       }
     }
     if (ringTot > 0 && ringB / ringTot > 0.35) continue;
-    candidates.push({x: cx1, y: cy1, a, sz: (bw + bh) / 2});
+
+    const fx = ((x0 + x1) / 2 + 0.5) * invX;
+    const fy = ((y0 + y1) / 2 + 0.5) * invY;
+    const fsz = ((bw + bh) / 2) * (invX + invY) * 0.5;
+    const refPt = scale < 0.99 ? refineMarkerCentroid(dark, w, h, fx, fy, fsz) : {x: fx, y: fy};
+    candidates.push({x: refPt.x, y: refPt.y, a: a * invX * invY, sz: fsz});
   }
   return candidates;
-}
-
-function findCornersEvalBee(dark, w, h) {
-  const C = findAllSquareMarkers(dark, w, h);
-  if (C.length < 4) return null;
-
-  const cs = C.slice().sort((a, b) => b.a - a.a);
-  for (let i = 0; i < cs.length; i++) {
-    const ref = cs[i].a;
-    const K = cs.filter(c => c.a <= ref * 1.15 && c.a >= ref * 0.40);
-    if (K.length < 4) continue;
-    const pk = fn => K.reduce((b, c) => fn(c) > fn(b) ? c : b);
-    const tl = pk(c => -(c.x + c.y));
-    const tr = pk(c => (c.x - c.y));
-    const bl = pk(c => (c.y - c.x));
-    const br = pk(c => (c.x + c.y));
-    if (new Set([tl, tr, bl, br]).size < 4) continue;
-
-    const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
-    const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
-    const lftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
-    const rgtH = Math.hypot(br.x - tr.x, br.y - tr.y);
-    const avgW = (topW + botW) / 2, avgH = (lftH + rgtH) / 2;
-    const ratio = avgW / Math.max(1, avgH);
-    if (ratio >= 0.45 && ratio <= 0.96 && avgW >= w * 0.25 && avgH >= h * 0.30) {
-      return {corners: [[tl.x, tl.y], [tr.x, tr.y], [bl.x, bl.y], [br.x, br.y]], K};
-    }
-  }
-  return null;
 }
 
 // Homografi (4+ nokta)
@@ -640,25 +720,116 @@ const mp = (H, X, Y) => {
   return [(H[0] * X + H[1] * Y + H[2]) / w, (H[3] * X + H[4] * Y + H[5]) / w];
 };
 
-// 16 kenar işaretçisini eşleştir + eğri/kıvrık kağıt için Coons-patch yerel düzeltme oluştur
-function buildCurvedMapper(dark, w, h, corners, K) {
+function isConvexQuad(tl, tr, br, bl) {
+  const pts = [tl, tr, br, bl];
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = pts[i], b = pts[(i + 1) % 4], c = pts[(i + 2) % 4];
+    const cr = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cr) < 1e-3) return false;
+    const s = cr > 0 ? 1 : -1;
+    if (!sign) sign = s;
+    else if (sign !== s) return false;
+  }
+  return true;
+}
+
+// Dış köşe korumalı ve kenar işaretçisi doğrulamalı 4 köşe seçimi
+function findCornersEvalBee(dark, w, h) {
+  const C = findAllSquareMarkers(dark, w, h);
+  if (C.length < 4) return null;
+
+  const cs = C.slice().sort((a, b) => b.a - a.a);
+  const seen = new Set();
+  let best = null, bestScore = -1;
+
+  for (let i = 0; i < cs.length; i++) {
+    const ref = cs[i].a;
+    // Önce 10x10 mm köşelerin kendi boyut bandı (perspektif farkı için 0.42..1.20)
+    const K = cs.filter(c => c.a <= ref * 1.20 && c.a >= ref * 0.42);
+    if (K.length < 4) continue;
+    const pk = fn => K.reduce((b, c) => fn(c) > fn(b) ? c : b);
+    const tl = pk(c => -(c.x + c.y));
+    const tr = pk(c => (c.x - c.y));
+    const bl = pk(c => (c.y - c.x));
+    const br = pk(c => (c.x + c.y));
+    if (new Set([tl, tr, bl, br]).size < 4) continue;
+    const sig = `${Math.round(tl.x)},${Math.round(tl.y)}|${Math.round(tr.x)},${Math.round(tr.y)}|${Math.round(bl.x)},${Math.round(bl.y)}|${Math.round(br.x)},${Math.round(br.y)}`;
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+
+    if (!isConvexQuad(tl, tr, br, bl)) continue;
+    const topW = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+    const botW = Math.hypot(br.x - bl.x, br.y - bl.y);
+    const lftH = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+    const rgtH = Math.hypot(br.x - tr.x, br.y - tr.y);
+    const avgW = (topW + botW) / 2, avgH = (lftH + rgtH) / 2;
+    const ratio = avgW / Math.max(1, avgH);
+    if (ratio < 0.42 || ratio > 1.05 || avgW < w * 0.22 || avgH < h * 0.26) continue;
+
+    // Aday dörtgenin kenarlarında kaç tane EXTRA_FID (7x7 mm) kare oturuyor?
+    const corners = [[tl.x, tl.y], [tr.x, tr.y], [bl.x, bl.y], [br.x, br.y]];
+    const H0 = hom(CORNERS, corners);
+    if (!H0) continue;
+    const cornerAvgA = (tl.a + tr.a + bl.a + br.a) / 4;
+    const maxD = Math.max(14, avgW * 0.048);
+    let extraHits = 0, extraAreaSum = 0;
+    const used = new Set([tl, tr, bl, br]);
+    for (const [fx, fy] of EXTRA_FID) {
+      const [px, py] = mp(H0, fx, fy);
+      let mBest = null, bd = maxD;
+      for (const c of C) {
+        if (used.has(c)) continue;
+        if (c.a > cornerAvgA * 0.95 || c.a < cornerAvgA * 0.14) continue;
+        const d = Math.hypot(c.x - px, c.y - py);
+        if (d < bd) { bd = d; mBest = c; }
+      }
+      if (mBest) { used.add(mBest); extraHits++; extraAreaSum += mBest.a; }
+    }
+
+    // Dış köşe alanlarının EXTRA_FID karelerinden belirgin büyük olmasını ödüllendir
+    const sizeBonus = extraHits > 0 && (cornerAvgA / (extraAreaSum / extraHits)) >= 1.35 ? 250 : 0;
+    const areaNorm = (avgW * avgH) / (w * h) * 180;
+    const ratioPenalty = Math.abs(ratio - (186 / 273)) * 80;
+    const score = extraHits * 100 + sizeBonus + areaNorm - ratioPenalty;
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = {corners, K: C, cornerAvgA, extraHits};
+    }
+  }
+  return best;
+}
+
+// 12 kenar işaretçisini birebir eşleştir + eğri/kıvrık kâğıt için Coons-patch oluştur
+function buildCurvedMapper(w, h, found) {
+  const {corners, K, cornerAvgA} = found;
   const H0 = hom(CORNERS, corners);
   if (!H0) return null;
   const Fp = CORNERS.slice(), Pp = corners.slice(), snapped = [];
   const matchedMap = new Map();
   CORNERS.forEach((c, i) => matchedMap.set(c[0] + ',' + c[1], corners[i]));
 
-  const maxD = Math.max(18, w * 0.045);
+  const estW = 0.5 * (Math.hypot(corners[1][0] - corners[0][0], corners[1][1] - corners[0][1]) +
+                      Math.hypot(corners[3][0] - corners[2][0], corners[3][1] - corners[2][1]));
+  const maxD = Math.max(14, estW * 0.048);
+  const used = new Set();
+  corners.forEach(([x, y]) => used.add(Math.round(x) + ':' + Math.round(y)));
+
   EXTRA_FID.forEach(([fx, fy]) => {
     const [px, py] = mp(H0, fx, fy);
-    let best = null, bd = maxD;
+    let best = null, bd = maxD, bestKey = '';
     if (K) {
       K.forEach(c => {
+        const key = Math.round(c.x) + ':' + Math.round(c.y);
+        if (used.has(key)) return;
+        if (cornerAvgA && (c.a > cornerAvgA * 0.98 || c.a < cornerAvgA * 0.14)) return;
         const d = Math.hypot(c.x - px, c.y - py);
-        if (d < bd) { bd = d; best = [c.x, c.y]; }
+        if (d < bd) { bd = d; best = [c.x, c.y]; bestKey = key; }
       });
     }
     if (best) {
+      used.add(bestKey);
       Fp.push([fx, fy]); Pp.push(best); snapped.push(best);
       matchedMap.set(fx + ',' + fy, best);
     }
@@ -709,36 +880,44 @@ function buildCurvedMapper(dark, w, h, corners, K) {
   return {H, mapPt, snapped};
 }
 
-// Düzleştirilmiş QR bölgesinden QR okuma
-function readQrFromRegion(rgba, w, h, H) {
+// Eğrilik düzeltmeli (mapPt) ve bilineer örneklemeli QR okuma
+function readQrFromRegion(rgba, w, h, mapFn, once) {
   if (typeof jsQR !== 'function') return null;
   const PPM = 7, X0 = 146, Y0 = 22, cW = 48 * PPM, cH = 48 * PPM;
   const buf = new Uint8ClampedArray(cW * cH * 4);
   for (let cy = 0; cy < cH; cy++) {
+    const ym = Y0 + cy / PPM;
     for (let cx0 = 0; cx0 < cW; cx0++) {
-      const [sx, sy] = mp(H, X0 + cx0 / PPM, Y0 + cy / PPM);
-      const ix = Math.round(sx), iy = Math.round(sy);
+      const [sx, sy] = mapFn(X0 + cx0 / PPM, ym);
       const o = (cy * cW + cx0) * 4;
-      if (ix >= 0 && iy >= 0 && ix < w && iy < h) {
-        const i = (iy * w + ix) * 4;
-        buf[o] = rgba[i]; buf[o+1] = rgba[i+1]; buf[o+2] = rgba[i+2]; buf[o+3] = 255;
+      if (sx >= 0 && sy >= 0 && sx < w - 1 && sy < h - 1) {
+        const ix = Math.floor(sx), iy = Math.floor(sy);
+        const fx = sx - ix, fy = sy - iy;
+        const i00 = (iy * w + ix) * 4, i10 = i00 + 4;
+        const i01 = i00 + w * 4, i11 = i01 + 4;
+        const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy);
+        const w01 = (1 - fx) * fy, w11 = fx * fy;
+        buf[o]   = rgba[i00]*w00 + rgba[i10]*w10 + rgba[i01]*w01 + rgba[i11]*w11;
+        buf[o+1] = rgba[i00+1]*w00 + rgba[i10+1]*w10 + rgba[i01+1]*w01 + rgba[i11+1]*w11;
+        buf[o+2] = rgba[i00+2]*w00 + rgba[i10+2]*w10 + rgba[i01+2]*w01 + rgba[i11+2]*w11;
+        buf[o+3] = 255;
       } else {
         buf[o] = buf[o+1] = buf[o+2] = 255; buf[o+3] = 255;
       }
     }
   }
   try {
-    const r = jsQR(buf, cW, cH, {inversionAttempts: 'attemptBoth'});
+    const r = jsQR(buf, cW, cH, {inversionAttempts: once ? 'attemptBoth' : 'dontInvert'});
     if (r && r.data && r.data.startsWith('OMR1|')) {
-      const mapPt = pt => { const [ix, iy] = mp(H, X0 + pt.x / PPM, Y0 + pt.y / PPM); return {x: ix, y: iy}; };
+      const toImg = pt => { const [ix, iy] = mapFn(X0 + pt.x / PPM, Y0 + pt.y / PPM); return {x: ix, y: iy}; };
       const L = r.location;
       return {
         data: r.data,
         loc: {
-          topLeftCorner: mapPt(L.topLeftCorner),
-          topRightCorner: mapPt(L.topRightCorner),
-          bottomRightCorner: mapPt(L.bottomRightCorner),
-          bottomLeftCorner: mapPt(L.bottomLeftCorner)
+          topLeftCorner: toImg(L.topLeftCorner),
+          topRightCorner: toImg(L.topRightCorner),
+          bottomRightCorner: toImg(L.bottomRightCorner),
+          bottomLeftCorner: toImg(L.bottomLeftCorner)
         }
       };
     }
@@ -746,92 +925,19 @@ function readQrFromRegion(rgba, w, h, H) {
   return null;
 }
 
-// L30.K() + L30.J() karşılığı: 3 halkalı EvalBee baloncuk koyuluk ölçümü
-function sampleBubbleEvalBee(dark, w, h, px, py, rPx) {
-  const x0 = Math.round(px), y0 = Math.round(py);
-  const R = Math.max(4, Math.round(rPx));
-  if (x0 < R || y0 < R || x0 >= w - R || y0 >= h - R) return {ringDark: 0, coreDark: 0, coreRatio: 0, score: 0};
-
-  const rMid = Math.max(2, Math.round((R * 2) / 3));
-  const rIn = Math.max(1, Math.round(R / 3));
-
-  let midSum = 0, midMax = 0, midN = 0;
-  let outSum = 0, outN = 0;
-  for (let dy = -R; dy <= R; dy++) {
-    for (let dx = -R; dx <= R; dx++) {
-      const dist = Math.hypot(dx, dy);
-      if (dist > R) continue;
-      const v = dark[(y0 + dy) * w + (x0 + dx)];
-      if (dist > rMid) {
-        outSum += v; outN++;
-      } else if (dist > rIn) {
-        midSum += v; midN++;
-        if (v > midMax) midMax = v;
-      }
-    }
-  }
-  const midMean = midSum / (midN || 1);
-  const totMean = (outSum + midSum) / ((outN + midN) || 1);
-  const dynThr = (((midMax + 1.0) / 2.0) + midSum) / ((midN + 1) || 1);
-
-  let coreSum = 0, coreN = 0, aboveDyn = 0, aboveTot = 0;
-  for (let dy = -rIn; dy <= rIn; dy++) {
-    for (let dx = -rIn; dx <= rIn; dx++) {
-      if (dx * dx + dy * dy > rIn * rIn) continue;
-      const v = dark[(y0 + dy) * w + (x0 + dx)];
-      coreSum += v; coreN++;
-      if (v > dynThr) aboveDyn++;
-      if (v > totMean) aboveTot++;
-    }
-  }
-  const coreMean = coreSum / (coreN || 1);
-  const need = ((coreN * 2) / 3) - 1;
-  const evalDark = (coreMean >= totMean || totMean >= midMean) &&
-    ((coreMean > dynThr && aboveDyn > need) || (coreMean > totMean && aboveTot > need));
-
-  // Net skor (hem EvalBee iç/dış farkı hem satır içi kıyaslama için)
-  const bgEst = outSum / (outN || 1);
-  const net = Math.max(0, coreMean - bgEst * 0.85);
-  return {coreMean, bgEst, net, evalDark};
-}
-
-function pickGroup(items) {
-  if (!items.length) return [-1, 0];
-  // Satır içi en açık 2 baloncuğu taban alarak gölge etkisini sıfırla
-  const sorted = items.map(b => b.net).sort((a, b) => a - b);
-  const k = Math.max(1, Math.floor(sorted.length * 0.4));
-  const base = sorted.slice(0, k).reduce((a, v) => a + v, 0) / k;
-  const scores = items.map(b => Math.max(0, b.net - base * 0.8));
-
-  let mi = 0;
-  for (let i = 1; i < scores.length; i++) if (scores[i] > scores[mi]) mi = i;
-  const mx = scores[mi];
-  if (mx < 0.08 && !items[mi].evalDark) return [-1, 0];
-  if (mx < 0.11) {
-    const sec = Math.max(0, ...scores.filter((_, i) => i !== mi));
-    return (mx - sec >= 0.035) ? [mi, 1] : [-1, 0];
-  }
-  const others = scores.filter((_, i) => i !== mi && i !== undefined && scores[i] > Math.max(0.11, mx * 0.55));
-  if (others.length) {
-    const sec = Math.max(...others);
-    return [mi, mx >= sec * 1.18 ? 1 : 2];
-  }
-  return [mi, mx < 0.16 ? 1 : 0];
-}
-
-function readSheetFromFrame(rgba, dark, w, h, found, once) {
+function readSheetFromFrame(rgba, dark, w, h, found, once, t0) {
   const corners = found.corners;
-  const mapper = buildCurvedMapper(dark, w, h, corners, found.K);
+  const mapper = buildCurvedMapper(w, h, found);
   if (!mapper) return null;
   const {H, mapPt, snapped} = mapper;
 
-  // QR Kod okuma (önbellekte yoksa)
-  let C = qrC;
+  // QR Kod okuma: önce Coons-patch mapPt ile, gerekirse ham homografi ile dene
+  let C = qrC, qrOk = !!C;
   if (!C) {
-    const qrHit = readQrFromRegion(rgba, w, h, H);
+    const qrHit = readQrFromRegion(rgba, w, h, mapPt, once) || readQrFromRegion(rgba, w, h, (x, y) => mp(H, x, y), once);
     if (qrHit) {
       const p = parseQR(qrHit.data);
-      if (p) { C = qrC = p; qloc = qrHit.loc; $('mm').innerHTML = ''; }
+      if (p) { C = qrC = p; qloc = qrHit.loc; qrOk = true; $('mm').innerHTML = ''; }
     }
   }
   if (!C) {
@@ -847,24 +953,24 @@ function readSheetFromFrame(rgba, dark, w, h, found, once) {
     C = S;
   }
 
-  // Farklı sınav QR kontrolü: otomatik olarak o sınava uyarla veya uyar
-  if (C !== S && C.uid && C.uid !== S.id) {
-    const foundEx = DB.exams.find(e => e.id === C.uid);
-    if (foundEx) {
-      S = foundEx; DB.active = S.id; save(); ra(); rc();
-    } else {
-      // QR'daki yapıyı yeni sınav olarak içe aktar
-      const newEx = mkEx({id: C.uid, name: C.name, idCols: C.idCols, courses: C.courses, formed: true});
-      DB.exams.push(newEx); S = newEx; DB.active = S.id; save(); ra(); rc();
-    }
-  }
+  const topW = Math.hypot(corners[1][0] - corners[0][0], corners[1][1] - corners[0][1]);
+  const botW = Math.hypot(corners[3][0] - corners[2][0], corners[3][1] - corners[2][1]);
+  const pxPerMm = ((topW + botW) / 2) / 186;
+  const tile = Math.max(16, Math.min(48, Math.round(pxPerMm * 6.5)));
+  const bg = buildBgFromDark(dark, w, h, tile);
 
-  const pxPerMm = Math.hypot(corners[1][0] - corners[0][0], corners[1][1] - corners[0][1]) / 186;
   const {it} = lay(C);
+  let oobCount = 0;
   it.forEach(b => {
     const [px, py] = mapPt(b.x, b.y);
-    b.px = px; b.py = py;
-    const res = sampleBubbleEvalBee(dark, w, h, px, py, b.r * pxPerMm * 1.15);
+    const [rx1, ry1] = mapPt(b.x + b.r, b.y);
+    const [rx2, ry2] = mapPt(b.x, b.y + b.r);
+    const rawR = 0.5 * (Math.hypot(rx1 - px, ry1 - py) + Math.hypot(rx2 - px, ry2 - py));
+    const minR = pxPerMm * b.r * 0.55, maxR = pxPerMm * b.r * 1.6;
+    const rLocal = Math.max(minR, Math.min(maxR, rawR || pxPerMm * b.r));
+    b.px = px; b.py = py; b.rPx = rLocal;
+    const res = scoreBubbleNorm(dark, bg, w, h, px, py, rLocal * 0.70);
+    if (res.oob) oobCount++;
     Object.assign(b, res);
   });
 
@@ -880,25 +986,29 @@ function readSheetFromFrame(rgba, dark, w, h, found, once) {
     return arr;
   });
 
-  return {status: 'ok', C, ids, ans, corners, snapped, it, pxPerMm};
+  const ms = Math.round(performance.now() - t0);
+  return {status: 'ok', C, ids, ans, corners, snapped, it, pxPerMm, oobCount, qrOk, ms};
 }
 
-// C4076p80.java karşılığı: Çoklu kare konsensüs (3 kare eşleşirse veya 5 kare çoğunluk)
+// Çoklu kare konsensüs imzası
 function frameSignature(r) {
-  return r.ids.map(x => x[0]).join(',') + '|' + r.ans.map(c => c.map(x => x[0]).join(',')).join(';');
+  return (r.C.uid || r.C.name) + '#' + r.ids.map(x => x[0]).join(',') + '|' + r.ans.map(c => c.map(x => x[0]).join(',')).join(';');
 }
 
 function finalizeResult(res, imgData) {
   cur = {
     C: res.C, ids: res.ids, ans: res.ans,
     img: imgData, q: res.corners, it: res.it,
-    sc: res.pxPerMm, pp: res.snapped
+    sc: res.pxPerMm, pp: res.snapped, oob: res.oobCount || 0
   };
   paused = true;
   const all = res.ids.concat(...res.ans);
   const bad = all.filter(x => x[1] === 2).length;
   const wrn = all.filter(x => x[1] === 1).length;
-  const clean = !bad && !wrn && res.ids.every(x => x[0] >= 0);
+  const mismatch = !!(res.C.uid && res.C.uid !== S.id);
+  const clean = !bad && !wrn && !res.oobCount && !mismatch && res.ids.every(x => x[0] >= 0);
+
+  $('dg').textContent = `Köşe: 4 · Kenar: ${res.snapped.length}/${EXTRA_FID.length} · QR: ${res.qrOk ? '✓' : 'manuel'} · Silik: ${wrn} · Çift/Belirsiz: ${bad}${res.oobCount ? ' · Sınır dışı: ' + res.oobCount : ''} · ${res.ms} ms`;
 
   rv();
   beep(clean ? 'ok' : 'warn');
@@ -915,13 +1025,17 @@ function finalizeResult(res, imgData) {
       return;
     }
   }
-  stat(bad ? `Okundu — ${bad} belirsiz işaret var, kontrol edin` : 'Okundu ✓ — kontrol edip onaylayın', bad ? 'var(--am)' : 'var(--ac)');
+  const msgs = [];
+  if (mismatch) msgs.push('farklı sınav QR kodu');
+  if (res.oobCount) msgs.push(`${res.oobCount} baloncuk sınır dışında`);
+  if (bad) msgs.push(`${bad} çift/belirsiz işaret`);
+  if (wrn) msgs.push(`${wrn} silik/uyarı işaret`);
+  stat(msgs.length ? `Okundu — ${msgs.join(', ')}` : 'Okundu ✓ — kontrol edip onaylayın', (bad || mismatch || res.oobCount) ? 'var(--am)' : 'var(--ac)');
 }
 
 /* ---------- Canlı Kamera Döngüsü & Overlay ---------- */
 function drawOverlay(w, h, corners, snapped, count) {
   const LW = w / 800;
-  // EvalBee ScanPaperActivity tarzı 4 köşe hedef kutusu
   const box = Math.round(Math.min(w, h) * 0.13);
   const padX = Math.round(w * 0.08), padY = Math.round(h * 0.07);
   const targets = [
@@ -963,11 +1077,11 @@ function drawOverlay(w, h, corners, snapped, count) {
 }
 
 async function processOneFrame(once) {
+  const t0 = performance.now();
   const w = ac.width, h = ac.height;
   const img = ax.getImageData(0, 0, w, h);
   const dark = buildDarkness(img.data, w, h);
 
-  // Tam karede hızlı QR denemesi
   if (!qrC && !waitGap && typeof jsQR === 'function') {
     try {
       const r = jsQR(img.data, w, h, {inversionAttempts: 'dontInvert'});
@@ -989,7 +1103,6 @@ async function processOneFrame(once) {
 
   const found = findCornersEvalBee(dark, w, h);
 
-  // Kağıt değişimi bekleme (EvalBee waitGap)
   if (waitGap) {
     if (!found) {
       if (++gapN >= 4) {
@@ -1000,14 +1113,14 @@ async function processOneFrame(once) {
       gapN = 0;
       stat(lastMsg, 'var(--ac)');
     }
-    if (!once) { if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0); drawOverlay(w, h, found ? found.corners : null, null, 0); }
+    if (!once) { cx.drawImage(ac, 0, 0); drawOverlay(w, h, found ? found.corners : null, null, 0); }
     return;
   }
 
   if (!found) {
     frameBuf = [];
     if (!once) {
-      if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0);
+      cx.drawImage(ac, 0, 0);
       drawOverlay(w, h, null, null, 0);
       stat(qrC ? `QR okundu (${qrC.name}) — 4 köşe siyah karesini kutulara hizalayın` : 'Kağıdı 4 köşe kutusuna hizalayın…');
     } else {
@@ -1016,13 +1129,13 @@ async function processOneFrame(once) {
     return;
   }
 
-  const res = readSheetFromFrame(img.data, dark, w, h, found, once);
+  const res = readSheetFromFrame(img.data, dark, w, h, found, once, t0);
   if (!res) {
-    if (!once) { if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0); drawOverlay(w, h, found.corners, null, 0); }
+    if (!once) { cx.drawImage(ac, 0, 0); drawOverlay(w, h, found.corners, null, 0); }
     return;
   }
   if (res.status === 'need_qr') {
-    if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0);
+    cx.drawImage(ac, 0, 0);
     drawOverlay(w, h, res.corners, res.snapped, 0);
     return;
   }
@@ -1032,62 +1145,35 @@ async function processOneFrame(once) {
     return;
   }
 
-  // Çoklu kare konsensüs (3 eşleşen kare)
   const sig = frameSignature(res);
   frameBuf.push({sig, res, img});
   if (frameBuf.length > 5) frameBuf.shift();
 
-  const matches = frameBuf.filter(f => f.sig === sig).length;
-  if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0);
+  const matching = frameBuf.filter(f => f.sig === sig);
+  const matches = matching.length;
+  cx.drawImage(ac, 0, 0);
   drawOverlay(w, h, res.corners, res.snapped, matches);
   stat(`Kağıt okunuyor… (${matches}/3)`, 'var(--am)');
 
   if (matches >= 3) {
+    const best = matching.reduce((a, b) => (b.res.snapped.length >= a.res.snapped.length ? b : a));
     frameBuf = [];
-    finalizeResult(res, img);
+    finalizeResult(best.res, best.img);
   }
 }
 
-function vmode(live) {
-  V.style.display = live ? 'block' : 'none';
-  cv.style.position = live ? 'absolute' : 'relative';
-  cv.style.height = live ? '100%' : 'auto';
-}
-
-let lastT = 0, cmode = 'v', ic = null, wdT = null, glT = null, grabbing = false;
+let lastT = 0;
 function camLoop(ts) {
-  if (!run || cmode !== 'v') return;
-  if (!paused && V.videoWidth > 0 && V.readyState >= 2) {
-    const vw = V.videoWidth, vh = V.videoHeight;
+  if (!run) return;
+  if (!paused && V.readyState >= 2 && ts - lastT > 110) {
+    lastT = ts;
+    const vw = V.videoWidth || 960, vh = V.videoHeight || 720;
     const tw = Math.min(960, vw), th = Math.round(tw * vh / vw);
     if (ac.width !== tw || ac.height !== th) { ac.width = cv.width = tw; ac.height = cv.height = th; }
-    if (ts - lastT > 120) {
-      lastT = ts;
-      ax.drawImage(V, 0, 0, tw, th);
-      processOneFrame(false);
-    }
+    ax.drawImage(V, 0, 0, tw, th);
+    processOneFrame(false);
   }
   requestAnimationFrame(camLoop);
-}
-
-async function grabLoop() {
-  if (!run || cmode !== 'i') return;
-  if (!paused && !grabbing && ic) {
-    grabbing = true;
-    try {
-      const b = await ic.grabFrame();
-      const tw = Math.min(960, b.width), th = Math.round(tw * b.height / b.width);
-      if (ac.width !== tw || ac.height !== th) { ac.width = cv.width = tw; ac.height = cv.height = th; }
-      ax.drawImage(b, 0, 0, tw, th);
-      b.close && b.close();
-      processOneFrame(false);
-    } catch(_) {}
-    grabbing = false;
-  }
-  if (run && cmode === 'i') {
-    clearTimeout(glT);
-    glT = setTimeout(grabLoop, 180);
-  }
 }
 
 async function startCam(deviceId) {
@@ -1101,21 +1187,9 @@ async function startCam(deviceId) {
       audio: false
     };
     stream = await navigator.mediaDevices.getUserMedia(constraints);
-    cmode = 'v';
-    V.muted = true; V.autoplay = true; V.playsInline = true;
-    V.setAttribute('playsinline', '');
-    V.setAttribute('webkit-playsinline', '');
     V.srcObject = stream;
-    vmode(true);
-
-    await new Promise(res => {
-      if (V.readyState >= 1) return res();
-      const tm = setTimeout(res, 2500);
-      V.addEventListener('loadedmetadata', () => { clearTimeout(tm); res(); }, {once: true});
-    });
-    try { await V.play(); } catch(_) {}
-
-    run = true; paused = false; cur = null; frameBuf = []; waitGap = 0; lastT = 0;
+    await V.play();
+    run = true; paused = false; cur = null; frameBuf = []; waitGap = 0;
     $('go').textContent = '⏹ Kamerayı Durdur';
     stat('Kamera açık — kağıdı 4 köşe kutusuna hizalayın');
 
@@ -1126,36 +1200,15 @@ async function startCam(deviceId) {
       const activeId = stream.getVideoTracks()[0]?.getSettings()?.deviceId;
       sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === activeId ? 'selected' : ''}>${esc(d.label || 'Kamera ' + (i+1))}</option>`).join('');
     }
-
-    clearTimeout(wdT);
-    wdT = setTimeout(async () => {
-      if (!run || cmode !== 'v' || (V.videoWidth > 0 && V.currentTime > 0)) return;
-      if (window.ImageCapture && stream) {
-        try {
-          ic = new ImageCapture(stream.getVideoTracks()[0]);
-          const probe = await ic.grabFrame();
-          probe.close && probe.close();
-          cmode = 'i';
-          vmode(false);
-          grabLoop();
-        } catch(_) {}
-      }
-    }, 3000);
-
     requestAnimationFrame(camLoop);
   } catch (e) {
-    vmode(false);
     stat('Kamera açılamadı: ' + e.message, 'var(--wr)');
   }
 }
 function stopCam() {
   run = false;
-  clearTimeout(wdT); wdT = null;
-  clearTimeout(glT); glT = null;
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   V.srcObject = null;
-  ic = null; grabbing = false;
-  vmode(false);
   $('go').textContent = '📷 Canlı Kamera';
 }
 $('go').onclick = () => { if (run) stopCam(); else startCam(); };
@@ -1171,12 +1224,18 @@ $('fi').onchange = $('fc').onchange = e => {
   const im = new Image();
   const url = URL.createObjectURL(f);
   im.onload = () => {
-    const w = Math.min(1280, im.width), h = Math.round(w * im.height / im.width);
+    const sc = Math.min(1, 1400 / Math.max(im.width, im.height));
+    const w = Math.max(1, Math.round(im.width * sc));
+    const h = Math.max(1, Math.round(im.height * sc));
     ac.width = cv.width = w; ac.height = cv.height = h;
     ax.drawImage(im, 0, 0, w, h);
     cx.drawImage(ac, 0, 0);
     paused = false; qrC = null; qloc = null; qrForce = 0;
     processOneFrame(true);
+    URL.revokeObjectURL(url);
+  };
+  im.onerror = () => {
+    stat('Görüntü yüklenemedi — geçerli bir görsel dosyası seçin', 'var(--wr)');
     URL.revokeObjectURL(url);
   };
   im.src = url;
@@ -1202,35 +1261,61 @@ function paintReview() {
   if (!cur || !cur.img) return;
   if (cv.width !== cur.img.width || cv.height !== cur.img.height) { cv.width = cur.img.width; cv.height = cur.img.height; }
   const LW = cur.img.width / 800;
+  const showDbg = dbgOn();
   cx.putImageData(cur.img, 0, 0);
   drawOverlay(cv.width, cv.height, cur.q, cur.pp, 0);
 
-  cx.strokeStyle = 'rgba(31,214,224,0.6)';
+  // Tüm baloncuk halkaları (perspektife göre yerel yarıçapla)
   cx.lineWidth = 1.2 * LW;
   cur.it.forEach(b => {
+    const rr = Math.max(3, (b.rPx || b.r * cur.sc) * 0.72);
+    if (b.oob) {
+      cx.strokeStyle = '#ff3b30';
+      cx.setLineDash([3 * LW, 2 * LW]);
+    } else {
+      cx.strokeStyle = 'rgba(31,214,224,0.65)';
+      cx.setLineDash([]);
+    }
     cx.beginPath();
-    cx.arc(b.px, b.py, Math.max(3, b.r * cur.sc * 0.7), 0, Math.PI * 2);
+    cx.arc(b.px, b.py, rr, 0, Math.PI * 2);
     cx.stroke();
+    if (showDbg && Number.isFinite(b.net)) {
+      cx.setLineDash([]);
+      cx.fillStyle = '#000';
+      cx.font = `bold ${Math.max(8, Math.round(rr * 0.85))}px sans-serif`;
+      cx.textAlign = 'center';
+      cx.textBaseline = 'middle';
+      cx.fillText(Math.round(b.net * 100), b.px, b.py);
+    }
   });
-  const dot = (b, s) => {
-    if (!b) return;
+  cx.setLineDash([]);
+  cx.textBaseline = 'alphabetic';
+
+  const dot = (b, s, isSec) => {
+    if (!b || b.oob) return;
+    const rr = Math.max(4, (b.rPx || b.r * cur.sc) * (isSec ? 0.74 : 0.82));
     cx.beginPath();
-    cx.arc(b.px, b.py, Math.max(4, b.r * cur.sc * 0.8), 0, Math.PI * 2);
-    cx.fillStyle = '#ffd23f';
+    cx.arc(b.px, b.py, rr, 0, Math.PI * 2);
+    if (s === 2) cx.fillStyle = 'rgba(255,59,48,0.82)';
+    else if (s === 1) cx.fillStyle = 'rgba(255,149,0,0.82)';
+    else cx.fillStyle = 'rgba(255,210,63,0.88)';
     cx.fill();
-    cx.lineWidth = 2 * LW;
-    cx.strokeStyle = s === 2 ? '#ff3b30' : s === 1 ? '#ff9500' : '#111';
+    cx.lineWidth = (s > 0 ? 2.2 : 1.4) * LW;
+    cx.strokeStyle = s === 2 ? '#ff1e1e' : s === 1 ? '#ff7b00' : '#111';
     cx.stroke();
   };
+
   cur.ids.forEach((x, j) => {
     if (x[0] < 0) return;
     const col = cur.it.filter(b => b.k === 'i' && b.c === j).sort((a, b) => a.y - b.y);
-    dot(col[x[0]], x[1]);
+    dot(col[x[0]], x[1], false);
+    if (x[1] >= 1 && x[2] >= 0) dot(col[x[2]], x[1], true);
   });
   cur.ans.forEach((a, i) => a.forEach((x, q) => {
     if (x[0] < 0) return;
     const opts = cur.it.filter(b => b.k === 'q' && b.ci === i && b.q === q).sort((a, b) => a.o - b.o);
-    dot(opts[x[0]], x[1]);
+    dot(opts[x[0]], x[1], false);
+    if (x[1] >= 1 && x[2] >= 0) dot(opts[x[2]], x[1], true);
   }));
 }
 
@@ -1238,13 +1323,20 @@ function rv() {
   const {C, ids, ans} = cur;
   const cell = (x, i, j, o) => `<button class="c s${x[1]||0}" data-i="${i}" data-j="${j}" data-o="${o}">${x[0] >= 0 ? (o === 10 ? x[0] : L5[x[0]]) : '·'}</button>`;
   const [no, ad] = who(ids);
-  let s = `<p><b>Öğrenci No:</b> ${esc(no)} ${ad ? `<span style="color:var(--gl)">→ ${esc(ad)}</span>` : ''}</p>`;
+  let banner = '';
+  if (C.uid && C.uid !== S.id) {
+    const foundEx = DB.exams.find(e => e.id === C.uid);
+    banner = foundEx
+      ? `<div class="mm"><b>⚠ Farklı sınav formu:</b> Bu kağıt <b>${esc(foundEx.name)}</b> sınavına ait (aktif: ${esc(S.name)}).<div class="g"><button class="pri" data-ex="sw" data-id="${esc(foundEx.id)}">Bu Sınava Geç</button></div></div>`
+      : `<div class="mm"><b>⚠ Kayıtlı olmayan sınav formu:</b> QR kodu <b>${esc(C.name)}</b> sınavını gösteriyor.<div class="g"><button class="pri" data-ex="im">Yeni Sınav Olarak İçe Aktar</button></div></div>`;
+  }
+  let s = banner + `<p><b>Öğrenci No:</b> ${esc(no)} ${ad ? `<span style="color:var(--gl)">→ ${esc(ad)}</span>` : ''}</p>`;
   s += `<div class="g">${ids.map((x, j) => cell(x, -1, j, 10)).join('')}</div>`;
   C.courses.forEach((co, i) => {
     s += `<p><b>${esc(co.n)}</b></p><div class="g">` + ans[i].map((x, j) => `<span class="qn">${j+1}</span>` + cell(x, i, j, co.o)).join('') + `</div>`;
   });
   $('rv').innerHTML = s + `
-    <p class="mu">Düzeltmek için hücreye dokunun. 🟡 işaretli şık · turuncu: silik/çift · kırmızı: belirsiz</p>
+    <p class="mu">Düzeltmek için hücreye dokunun. Sarı: temiz · turuncu: silik/silgi izli · kırmızı: çift/belirsiz işaret</p>
     <div class="g">
       <button class="pri" id="ok">${cur.ei != null ? '✓ Kaydet' : '✓ Onayla ve Sıradaki'}</button>
       <button id="rt2">${cur.ei != null ? 'İptal' : '↺ Tekrar Oku'}</button>
@@ -1257,11 +1349,23 @@ $('rv').onclick = e => {
   if (t.id === 'ok') return ok();
   if (t.id === 'rt2') return resumeScan();
   if (t.dataset.d) { if (t.dataset.d === 'cn') rv(); else ok(t.dataset.d); return; }
+  if (t.dataset.ex === 'sw') {
+    const ex = DB.exams.find(k => k.id === t.dataset.id);
+    if (ex) { S = ex; DB.active = S.id; save(); ra(); rc(); rv(); }
+    return;
+  }
+  if (t.dataset.ex === 'im') {
+    const C = cur.C;
+    const newEx = mkEx({id: C.uid, name: C.name, idCols: C.idCols, courses: C.courses, formed: true});
+    DB.exams.push(newEx); S = newEx; DB.active = S.id; save(); ra(); rc(); rv();
+    return;
+  }
   if (!t.dataset.o) return;
   const i = +t.dataset.i, j = +t.dataset.j, o = +t.dataset.o;
   const x = i < 0 ? cur.ids[j] : cur.ans[i][j];
   x[0] = x[0] + 1 >= o ? -1 : x[0] + 1;
   x[1] = 0;
+  x[2] = -1;
   rv();
 };
 
@@ -1306,6 +1410,7 @@ $('mm').onclick = e => {
     if (!run) processOneFrame(true);
   }
 };
+$('dbg').onchange = () => { if (cur && cur.img) paintReview(); };
 
 /* ---------- Sonuçlar & Sınav Listesi ---------- */
 function score(r) {
@@ -1333,10 +1438,10 @@ $('rt').onclick = e => {
   if (t.dataset.r != null) { S.res.splice(+t.dataset.r, 1); save(); rres(); ra(); }
   if (t.dataset.e != null) {
     const i = +t.dataset.e, r = S.res[i];
-    const ids = [...r.no].map(ch => /\d/.test(ch) ? [+ch, 0] : [-1, 0]);
+    const ids = [...r.no].map(ch => /\d/.test(ch) ? [+ch, 0, -1] : [-1, 0, -1]);
     const ans = S.courses.map((co, k) => {
       const s = (r.ders[k] || {cevap: ''}).cevap;
-      return Array.from({length: co.q}, (_, j) => [s[j] && s[j] !== '-' ? L5.indexOf(s[j]) : -1, 0]);
+      return Array.from({length: co.q}, (_, j) => [s[j] && s[j] !== '-' ? L5.indexOf(s[j]) : -1, 0, -1]);
     });
     cur = {C: S, ids, ans, img: null, ei: i, q: null, it: [], sc: 1};
     paused = true; tab('scn'); rv();
@@ -1352,8 +1457,10 @@ const makeCsv = () => {
 $('ecsv').onclick = () => $('out').value = makeCsv();
 $('dlcsv').onclick = () => {
   const blob = new Blob(['\ufeff' + makeCsv()], {type: 'text/csv;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
   a.download = (S.name || 'sonuclar') + '.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 $('ejs').onclick = () => $('out').value = JSON.stringify({sinav: S.name, anahtar: S.key, sonuclar: S.res}, null, 2);
 $('cp').onclick = async () => { if (!$('out').value) $('out').value = makeCsv(); try { await navigator.clipboard.writeText($('out').value); } catch(_) {} };
