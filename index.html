@@ -2,8 +2,28 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="viewport-fit=cover,width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EvalBee Tarzı Optik Okuyucu (v2)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>bee 786 Optik Okuyucu (v2)</title>
+
+<!-- 1. Arama Motorlarını Engelleme (Temel + Özel Botlar) -->
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, nocache, nositelinkssearchbox">
+<meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="yandex" content="none">
+
+<!-- 2. Gizlilik ve Dış Bağlantı İzleme Engeli -->
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+
+<!-- 3. Önbelleğe (Cache) Almayı Engelleme (Tarayıcıda iz bırakmaması için) -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+
+<!-- 4. Otomatik Çeviri ve Biçimlendirmeyi Kapatma -->
+<meta name="google" content="notranslate">
+<meta name="format-detection" content="telephone=no">
+
 <style>
 :root{
   color-scheme:dark;
@@ -126,10 +146,12 @@ body[data-tab=scn]{padding-top:0;padding-bottom:150px}
 
 <section id="exm" class="on">
   <div class="g">
-    <button class="pri" id="nw">+ Yeni Sınav</button>
+    <button class="pri" id="imp">📄 CSV'den Sınav Oluştur</button>
+    <button id="nw">+ Yeni Sınav</button>
+    <input type="file" id="impf" accept=".csv,text/csv" style="display:none">
     <button id="sa">Arşivi Göster</button>
   </div>
-  <div id="dq"></div>
+  <div id="dq" class="warn"></div>
   <div id="el"></div>
 </section>
 
@@ -142,7 +164,7 @@ body[data-tab=scn]{padding-top:0;padding-bottom:150px}
   <label>Dersler (Ders Adı · Soru Sayısı · Şık Sayısı)</label>
   <div id="cl"></div>
   <button id="add" style="margin-top:6px">+ Ders Ekle</button>
-  <label>Cevap Anahtarı (isteğe bağlı, tüm sorular sırayla: ABCDE...)</label>
+  <label>Cevap Anahtarı (isteğe bağlı, tüm sorular sırayla: ABCDE..., cevabı olmayan için -)</label>
   <textarea id="key" rows="2" placeholder="Örn: ABCDEABCDE..."></textarea>
   <label>Öğrenci Listesi (her satır: numara ad soyad — Excel'den yapıştırabilirsiniz)</label>
   <textarea id="ro" rows="4" placeholder="101 Ali Yılmaz"></textarea>
@@ -396,7 +418,7 @@ function rf() {
   }
   lb.forEach(l => {
     s += l.b
-      ? `<text x="${l.x}" y="${l.y + 1}" font-size="3" font-weight="700">${esc(l.t)}</text>`
+      ? `<text x="${l.x}" y="${l.y + 1}" font-size="3" font-weight="700"${l.t.length > 22 ? ' textLength="34" lengthAdjust="spacingAndGlyphs"' : ''}>${esc(l.t)}</text>`
       : `<text x="${l.x}" y="${l.y + 0.9}" font-size="${l.f}" text-anchor="end">${l.t}</text>`;
   });
   it.forEach(b => {
@@ -1748,12 +1770,12 @@ $('dbg').onchange = () => { if (cur && cur.img) paintReview(); };
 
 /* ---------- Sonuçlar & Sınav Listesi ---------- */
 function score(r) {
-  const k = (S.key || '').toUpperCase().replace(/[^A-F]/g, '');
+  const k = (S.key || '').toUpperCase().replace(/[^A-F-]/g, '');
   if (!k) return null;
   let d = 0, y = 0, b = 0, i = 0;
   r.ders.forEach(c => [...c.cevap].forEach(a => {
     const t = k[i++];
-    if (!t) return;
+    if (!t || t === '-') return;
     if (a === '-') b++; else if (a === t) d++; else y++;
   }));
   return [d, y, b];
@@ -1786,7 +1808,7 @@ $('rt').onclick = e => {
 const PENALTY = 0.25;
 const num = n => Number.isInteger(n) ? n.toFixed(1) : String(n);
 const makeTable = () => {
-  const cs = S.courses, key = (S.key || '').toUpperCase().replace(/[^A-F]/g, '');
+  const cs = S.courses, key = (S.key || '').toUpperCase().replace(/[^A-F-]/g, '');
   const nq = cs.reduce((a, c) => a + c.q, 0);
   const rows = S.res.map(r => {
     let i = 0, d = 0, y = 0, b = 0, total = 0;
@@ -1795,8 +1817,8 @@ const makeTable = () => {
       for (let j = 0; j < c.q; j++, i++) {
         const a = ((r.ders[ci] || {}).cevap || '')[j], o = a && a !== '-' ? a : '', k = key[i] || '';
         let m = 0;
-        if (!o) b++; else if (k && o === k) { d++; m = 1; } else if (k) { y++; m = -PENALTY; }
-        sum += m; qs.push(o, k, num(m));
+        if (!o) b++; else if (k && o === k) { d++; m = 1; } else if (k && k !== '-') { y++; m = -PENALTY; }
+        sum += m; qs.push(o, k === '-' ? '' : k, num(m));
       }
       total += sum; return num(sum);
     });
@@ -1811,7 +1833,7 @@ const makeTable = () => {
 const makeCsv = () => makeTable().map(r => r.map(v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join(',')).join('\n');
 const keyOk = () => {
   const need = S.courses.reduce((a, c) => a + c.q, 0), have = (S.key || '').toUpperCase().replace(/[^A-F]/g, '').length;
-  $('kw').textContent = have === need ? '' : `⚠ Cevap anahtarında ${have} cevap var, ${need} olmalı. Puanlar eksik veya hatalı çıkar.`;
+  $('kw').textContent = have === need ? '' : `⚠ Cevap anahtarında ${need} sorunun ${have} tanesi var. Anahtarı olmayan sorular puanlanmaz.`;
 };
 $('dlx').onclick = () => {
   keyOk();
@@ -1875,6 +1897,70 @@ $('auto').onchange = () => { try { localStorage.setItem('evalbee_auto', $('auto'
 const updSnd = () => { $('snd').textContent = sndOn ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; };
 updSnd();
 $('snd').onclick = () => { sndOn = !sndOn; try { localStorage.setItem('evalbee_snd', sndOn ? '1' : '0'); } catch(_) {} updSnd(); if (sndOn) beep('ok'); };
+
+/* ---------- CSV'den sınav oluşturma: Sinav;Grup;Ders;Soru;Sik;Kazanim ---------- */
+function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const head = text.split('\n')[0], sep = [';', '\t', ','].find(c => head.includes(c)) || ';';
+  const rows = [[]]; let v = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c !== '"') v += c; else if (text[i+1] === '"') { v += '"'; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === sep) { rows[rows.length-1].push(v); v = ''; }
+    else if (c === '\n') { rows[rows.length-1].push(v); v = ''; rows.push([]); }
+    else if (c !== '\r') v += c;
+  }
+  rows[rows.length-1].push(v);
+  return rows.filter(r => r.some(x => x.trim()));
+}
+function csvExams(text) {
+  const rows = parseCsv(text);
+  const h = (rows.shift() || []).map(x => x.trim().toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's'));
+  const col = n => h.indexOf(n);
+  const [si, gr, de, so, sk] = ['sinav', 'grup', 'ders', 'soru', 'sik'].map(col);
+  if (de < 0 || so < 0 || sk < 0) throw new Error('Dosyada Ders, Soru ve Sik sütunları olmalı.');
+  const exams = new Map(); let bad = 0;
+  rows.forEach(r => {
+    const name = [r[si], r[gr]].map(x => (x || '').trim()).filter(Boolean).join(' ') || 'CSV Sınavı';
+    const ders = (r[de] || '').trim(), n = parseInt(r[so], 10);
+    if (!ders || !(n >= 1 && n <= 100)) return;
+    if (!exams.has(name)) exams.set(name, new Map());
+    const E = exams.get(name);
+    if (!E.has(ders)) E.set(ders, []);
+    const k = (r[sk] || '').trim().toUpperCase();
+    if (k && !/^[A-F]$/.test(k)) bad++;
+    E.get(ders)[n-1] = /^[A-F]$/.test(k) ? k : '-';
+  });
+  const list = [...exams].map(([name, E]) => {
+    const o = [...E.values()].some(a => a.includes('F')) ? 6 : 5;
+    return {name, courses: [...E].map(([n, a]) => ({n, q: a.length, o})), key: [...E.values()].map(a => Array.from(a, x => x || '-').join('')).join('')};
+  });
+  return {list, bad};
+}
+$('imp').onclick = () => $('impf').click();
+$('impf').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(buf);
+    if (text.includes('\uFFFD')) text = new TextDecoder('windows-1254').decode(buf);
+    const {list, bad} = csvExams(text);
+    if (!list.length) throw new Error('Dosyada soru bulunamadı.');
+    const made = list.map(x => {
+      // Aynı ad ve aynı yapı varsa yalnızca anahtar güncellenir (basılı form geçerli kalır)
+      let ex = DB.exams.find(k => !k.arch && k.name === x.name && JSON.stringify(k.courses) === JSON.stringify(x.courses));
+      if (ex) ex.key = x.key;
+      else { ex = mkEx({...x, idCols: 5, formed: true}); DB.exams.push(ex); }
+      return ex;
+    });
+    S = made[0]; DB.active = S.id; save(); rc();
+    $('dq').textContent = bad ? `⚠ ${bad} sorunun cevabı tek harf (A–F) olmadığı için boş bırakıldı.` : '';
+    if (bad || made.length > 1) { rex(); ra(); } else tab('frm');
+  } catch (err) { $('dq').textContent = '⚠ ' + err.message; }
+};
 
 rc(); rex(); ra();
 </script>
