@@ -55,8 +55,8 @@ button,.btn{
 #sheet{background:#fff;color:#000;border:1px solid var(--bd);margin-top:10px;overflow-x:auto}
 #sheet svg{width:100%;height:auto;display:block}
 .cvw{position:relative;background:#000;border-radius:12px;overflow:hidden;min-height:240px;border:1px solid var(--bd)}
-#vid{display:none;width:100%;height:auto}
-#cv{width:100%;display:block;position:relative;z-index:2}
+#vid{display:none;width:100%;height:auto;background:#000}
+#cv{width:100%;display:block;position:relative;left:0;top:0;z-index:2;background:transparent}
 #st{margin:8px 0;padding:10px;border-radius:8px;background:var(--bg);font-weight:600;border-left:4px solid var(--gl)}
 .qn{font-size:11px;color:var(--mu);width:22px;text-align:right;display:inline-block}
 .c{width:32px;height:32px;padding:0;justify-content:center;font-weight:700}
@@ -1000,14 +1000,14 @@ async function processOneFrame(once) {
       gapN = 0;
       stat(lastMsg, 'var(--ac)');
     }
-    if (!once) { cx.drawImage(ac, 0, 0); drawOverlay(w, h, found ? found.corners : null, null, 0); }
+    if (!once) { if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0); drawOverlay(w, h, found ? found.corners : null, null, 0); }
     return;
   }
 
   if (!found) {
     frameBuf = [];
     if (!once) {
-      cx.drawImage(ac, 0, 0);
+      if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0);
       drawOverlay(w, h, null, null, 0);
       stat(qrC ? `QR okundu (${qrC.name}) — 4 köşe siyah karesini kutulara hizalayın` : 'Kağıdı 4 köşe kutusuna hizalayın…');
     } else {
@@ -1018,11 +1018,11 @@ async function processOneFrame(once) {
 
   const res = readSheetFromFrame(img.data, dark, w, h, found, once);
   if (!res) {
-    if (!once) { cx.drawImage(ac, 0, 0); drawOverlay(w, h, found.corners, null, 0); }
+    if (!once) { if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0); drawOverlay(w, h, found.corners, null, 0); }
     return;
   }
   if (res.status === 'need_qr') {
-    cx.drawImage(ac, 0, 0);
+    if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0);
     drawOverlay(w, h, res.corners, res.snapped, 0);
     return;
   }
@@ -1038,7 +1038,7 @@ async function processOneFrame(once) {
   if (frameBuf.length > 5) frameBuf.shift();
 
   const matches = frameBuf.filter(f => f.sig === sig).length;
-  cx.drawImage(ac, 0, 0);
+  if (cmode === 'v') cx.clearRect(0, 0, w, h); else cx.drawImage(ac, 0, 0);
   drawOverlay(w, h, res.corners, res.snapped, matches);
   stat(`Kağıt okunuyor… (${matches}/3)`, 'var(--am)');
 
@@ -1048,18 +1048,46 @@ async function processOneFrame(once) {
   }
 }
 
-let lastT = 0;
+function vmode(live) {
+  V.style.display = live ? 'block' : 'none';
+  cv.style.position = live ? 'absolute' : 'relative';
+  cv.style.height = live ? '100%' : 'auto';
+}
+
+let lastT = 0, cmode = 'v', ic = null, wdT = null, glT = null, grabbing = false;
 function camLoop(ts) {
-  if (!run) return;
-  if (!paused && V.readyState >= 2 && ts - lastT > 110) {
-    lastT = ts;
-    const vw = V.videoWidth || 960, vh = V.videoHeight || 720;
+  if (!run || cmode !== 'v') return;
+  if (!paused && V.videoWidth > 0 && V.readyState >= 2) {
+    const vw = V.videoWidth, vh = V.videoHeight;
     const tw = Math.min(960, vw), th = Math.round(tw * vh / vw);
     if (ac.width !== tw || ac.height !== th) { ac.width = cv.width = tw; ac.height = cv.height = th; }
-    ax.drawImage(V, 0, 0, tw, th);
-    processOneFrame(false);
+    if (ts - lastT > 120) {
+      lastT = ts;
+      ax.drawImage(V, 0, 0, tw, th);
+      processOneFrame(false);
+    }
   }
   requestAnimationFrame(camLoop);
+}
+
+async function grabLoop() {
+  if (!run || cmode !== 'i') return;
+  if (!paused && !grabbing && ic) {
+    grabbing = true;
+    try {
+      const b = await ic.grabFrame();
+      const tw = Math.min(960, b.width), th = Math.round(tw * b.height / b.width);
+      if (ac.width !== tw || ac.height !== th) { ac.width = cv.width = tw; ac.height = cv.height = th; }
+      ax.drawImage(b, 0, 0, tw, th);
+      b.close && b.close();
+      processOneFrame(false);
+    } catch(_) {}
+    grabbing = false;
+  }
+  if (run && cmode === 'i') {
+    clearTimeout(glT);
+    glT = setTimeout(grabLoop, 180);
+  }
 }
 
 async function startCam(deviceId) {
@@ -1073,9 +1101,21 @@ async function startCam(deviceId) {
       audio: false
     };
     stream = await navigator.mediaDevices.getUserMedia(constraints);
+    cmode = 'v';
+    V.muted = true; V.autoplay = true; V.playsInline = true;
+    V.setAttribute('playsinline', '');
+    V.setAttribute('webkit-playsinline', '');
     V.srcObject = stream;
-    await V.play();
-    run = true; paused = false; cur = null; frameBuf = []; waitGap = 0;
+    vmode(true);
+
+    await new Promise(res => {
+      if (V.readyState >= 1) return res();
+      const tm = setTimeout(res, 2500);
+      V.addEventListener('loadedmetadata', () => { clearTimeout(tm); res(); }, {once: true});
+    });
+    try { await V.play(); } catch(_) {}
+
+    run = true; paused = false; cur = null; frameBuf = []; waitGap = 0; lastT = 0;
     $('go').textContent = '⏹ Kamerayı Durdur';
     stat('Kamera açık — kağıdı 4 köşe kutusuna hizalayın');
 
@@ -1086,15 +1126,36 @@ async function startCam(deviceId) {
       const activeId = stream.getVideoTracks()[0]?.getSettings()?.deviceId;
       sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === activeId ? 'selected' : ''}>${esc(d.label || 'Kamera ' + (i+1))}</option>`).join('');
     }
+
+    clearTimeout(wdT);
+    wdT = setTimeout(async () => {
+      if (!run || cmode !== 'v' || (V.videoWidth > 0 && V.currentTime > 0)) return;
+      if (window.ImageCapture && stream) {
+        try {
+          ic = new ImageCapture(stream.getVideoTracks()[0]);
+          const probe = await ic.grabFrame();
+          probe.close && probe.close();
+          cmode = 'i';
+          vmode(false);
+          grabLoop();
+        } catch(_) {}
+      }
+    }, 3000);
+
     requestAnimationFrame(camLoop);
   } catch (e) {
+    vmode(false);
     stat('Kamera açılamadı: ' + e.message, 'var(--wr)');
   }
 }
 function stopCam() {
   run = false;
+  clearTimeout(wdT); wdT = null;
+  clearTimeout(glT); glT = null;
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   V.srcObject = null;
+  ic = null; grabbing = false;
+  vmode(false);
   $('go').textContent = '📷 Canlı Kamera';
 }
 $('go').onclick = () => { if (run) stopCam(); else startCam(); };
