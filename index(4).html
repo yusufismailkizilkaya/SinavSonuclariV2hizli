@@ -1,0 +1,1664 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Optik Okuyucu</title>
+<meta name="claude:search" content="Telefon kamerasıyla optik form okuma uygulaması. Sınav yapılandırılır, QR kodlu ve köşe referans karelili A4 optik form üretilir, kamera formu hizalayıp öğrenci numarası ve cevapları okur, düzeltme ekranı ve CSV/JSON çıktı sunar. Optik okuyucu, OMR, kelebek form.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;--bg:#050d14;--fg:#dcf3e8;--cd:#0a1a24;--ac:#2ee6a6;--mu:#7fa3a0;--bd:#16414a;--wr:#ff7a6b;--am:#ffd23f;--gl:#c8ff4d;--bl:#1fd6e0}
+#ff{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+#ff i{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--gl);box-shadow:0 0 8px 3px rgba(200,255,77,.6);opacity:0;animation:dr var(--d) ease-in-out infinite,bk var(--b) ease-in-out infinite}
+#ff i.b{background:var(--bl);box-shadow:0 0 10px 3px rgba(31,214,224,.5)}
+@keyframes dr{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--x),var(--y))}}
+@keyframes bk{0%,100%{opacity:0}40%,60%{opacity:.95}}
+@media(prefers-reduced-motion:reduce){#ff{display:none}.fl{animation:none!important}}
+header,nav,section{position:relative;z-index:1}
+header{display:flex;gap:12px;align-items:center;margin:4px 0 6px}h1{font-size:20px;margin:0;text-shadow:0 0 14px rgba(200,255,77,.5)}header small{color:var(--mu)}
+.fl{width:12px;height:12px;border-radius:50%;background:var(--gl);box-shadow:0 0 14px 5px rgba(200,255,77,.6);animation:pl 2.4s ease-in-out infinite}@keyframes pl{50%{opacity:.35;box-shadow:0 0 6px 2px rgba(200,255,77,.3)}}
+input:focus,textarea:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 2px rgba(46,230,166,.25)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:radial-gradient(ellipse at 15% 0,#0b2e3a 0,transparent 55%) fixed,radial-gradient(ellipse at 90% 100%,#08301f 0,transparent 50%) fixed,var(--bg);color:var(--fg);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:12px 12px 40px;max-width:760px;margin:auto}
+nav{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:6px 0;z-index:5}
+nav button{flex:1;padding:10px 4px;border:1px solid var(--bd);background:var(--cd);color:var(--fg);border-radius:8px;font-weight:600}
+nav button.on{background:var(--ac);color:#02140d;border-color:var(--ac);box-shadow:0 0 14px rgba(46,230,166,.55)}
+section{display:none;background:rgba(10,26,36,.88);border:1px solid var(--bd);border-radius:14px;padding:14px;box-shadow:0 0 28px rgba(31,214,224,.08)}section.on{display:block}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 3px}
+input,textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:grid;grid-template-columns:1fr 62px 52px 34px 34px 34px;gap:5px;margin:5px 0}
+.row button{padding:0}button{font:inherit;border:1px solid var(--bd);background:var(--bg);color:var(--fg);border-radius:8px;padding:9px 12px}
+.pri{background:var(--ac);color:#02140d;border-color:var(--ac);font-weight:700;box-shadow:0 0 12px rgba(46,230,166,.4)}
+#sheet{background:#fff;color:#000;border:1px solid var(--bd);margin-top:10px;overflow-x:auto}#sheet svg{width:100%;height:auto;display:block}
+.cvw{position:relative;background:#000;border-radius:10px;overflow:hidden;min-height:180px}#vid{display:none;width:100%;height:auto;background:#000}#cv{width:100%;display:block;position:relative;left:0;top:0;z-index:1;background:transparent}
+#st{margin:8px 0;padding:9px;border-radius:8px;background:var(--bg);font-weight:600;border-left:3px solid var(--gl)}
+.g{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0}.qn{font-size:11px;color:var(--mu);width:20px;text-align:right}
+.c{width:32px;height:32px;padding:0;font-weight:700}.c.s1{background:var(--am);color:#000}.c.s2{background:var(--wr);color:#fff}.c.s3{opacity:.55}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--bd);padding:6px;text-align:left;font-size:13px}
+.mu{color:var(--mu);font-size:13px}.warn{color:var(--wr);font-weight:600}
+.ex{border:1px solid var(--bd);border-radius:12px;padding:12px;margin:8px 0;background:rgba(5,13,20,.6)}.ex.act{border-color:var(--gl);box-shadow:0 0 16px rgba(200,255,77,.25)}.bd{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--ac);color:var(--ac);margin-left:6px}.ex.act .bd{border-color:var(--gl);color:var(--gl)}.mm{border:1px solid var(--am);border-radius:10px;padding:10px;margin:8px 0;background:rgba(255,210,63,.08)}#act{position:relative;z-index:1;font-size:13px;color:var(--mu);margin:0 0 8px}#act b{color:var(--gl)}#rt{overflow-x:auto}
+.btn{display:inline-block;margin:0;font:inherit;font-size:15px;border:1px solid var(--ac);border-radius:8px;padding:9px 12px;color:#02140d;background:var(--ac);font-weight:700;cursor:pointer}
+@page{size:A4;margin:0}
+@media print{body *{visibility:hidden}#sheet,#sheet *{visibility:visible}#sheet{position:absolute;left:0;top:0;width:210mm;border:0;margin:0}}
+</style></head><body>
+<div id="ff" aria-hidden="true"></div><header><span class="fl"></span><div><h1>Optik Okuyucu</h1><small>ateş böceği · biyolüminesans</small></div></header><div id="act"></div><nav id="nav"><button data-t="exm" class="on">Sınavlar</button><button data-t="cfg">Yapı</button><button data-t="frm">Form</button><button data-t="scn">Oku</button><button data-t="res">Sonuç</button></nav>
+
+<section id="exm" class="on"><div class="g"><button class="pri" id="nw">+ Yeni sınav</button><button id="sa">Arşivi göster</button></div><div id="dq"></div><div id="el"></div></section>
+<section id="cfg">
+<div id="cw" class="warn"></div><label>Sınav adı</label><input id="nm">
+<label>Öğrenci numarası sütun sayısı (1–12)</label><input id="ic" type="number" min="1" max="12">
+<label>Dersler (ad · soru · şık)</label><div id="cl"></div>
+<button id="add" style="margin-top:6px">+ Ders ekle</button>
+<label>Cevap anahtarı (isteğe bağlı, tüm sorular sırayla: ABCDE…)</label><textarea id="key" rows="2"></textarea>
+<label>Öğrenci listesi (her satır: numara ad soyad — Excel'den yapıştırabilirsiniz)</label><textarea id="ro" rows="5" placeholder="101 Ali Yılmaz"></textarea>
+<p><button class="pri" id="mk">Optik formu oluştur →</button></p>
+</section>
+
+<section id="frm"><p class="mu"><b>Yazdırma:</b> aşağıdaki A4 form görselini (300 dpi) basılı tutup (bilgisayarda sağ tıklayıp) kaydedin; sonra yazdırın. Yazıcıda <b>ölçek %100 / gerçek boyut</b> seçin, “sayfaya sığdır” kapalı olsun. Siyah kareler ve QR kod kesilmemeli.</p><div class="g"><button id="csvg">SVG kodunu kopyala</button><button onclick="try{window.print()}catch(e){}">Yazdır</button></div><div id="wn" class="warn"></div><img id="png" alt="Optik form" style="display:none;width:100%;border:1px solid var(--bd);margin-top:10px;background:#fff"><div id="sheet"></div></section>
+
+<section id="scn">
+<div id="mm"></div><div class="cvw"><canvas id="cv" width="960" height="720"></canvas><video id="vid" playsinline muted autoplay></video></div>
+<div id="st">Kamerayı başlatın veya görüntü yükleyin.</div><div id="dg" class="mu" style="font-size:11px;word-break:break-all"></div><canvas id="qdbg" style="display:none;width:120px;border:1px solid var(--bd);margin:4px 0"></canvas>
+<div class="g"><button class="pri" id="go">📷 Canlı kamera</button><label class="btn">📸 Fotoğraf çek ve oku<input type="file" id="fc" accept="image/*" capture="environment" style="display:none"></label><label style="margin:0"><button onclick="this.nextElementSibling.click()">🖼 Görüntü yükle</button><input type="file" id="fi" accept="image/*" style="display:none"></label><button id="snd">🔊 Ses: açık</button></div>
+<div class="g"><label style="display:flex;gap:8px;align-items:center;margin:0;font-size:13px;color:var(--fg)"><input type="checkbox" id="auto" style="width:auto"> Temiz okumayı otomatik kaydet ve sıradaki kâğıda geç</label></div>
+<div id="rv"></div>
+</section>
+
+<section id="res"><div id="rt"></div>
+<div class="g"><button id="ecsv">CSV</button><button id="ejs">JSON</button><button id="cp">Kopyala</button><button id="clr">Tümünü sil</button></div>
+<textarea id="out" rows="8" readonly></textarea></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uidn=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const mkEx=o=>Object.assign({id:uidn(),name:'Yeni Sınav',date:Date.now(),idCols:8,key:'',roster:'',courses:[{n:'Türkçe',q:40,o:5},{n:'Matematik',q:40,o:5}],res:[],arch:false,formed:false},o||{});
+let DB={exams:[],active:null};
+try{const d=localStorage.getItem('omr2');if(d)DB=JSON.parse(d);else{const s=localStorage.getItem('omr1');if(s){const o=JSON.parse(s);DB.exams.push(mkEx({id:o.uid||uidn(),name:o.name,idCols:o.idCols,key:o.key||'',roster:o.roster||'',courses:o.courses,res:(o.res||[]).map(r=>Object.assign({t:Date.now()},r)),formed:!!o.uid}))}}}catch(e){}
+if(!DB.exams.length)DB.exams.push(mkEx());
+let S=DB.exams.find(e=>e.id==DB.active&&!e.arch)||DB.exams.find(e=>!e.arch)||DB.exams[0];DB.active=S.id;
+const save=()=>{try{localStorage.setItem('omr2',JSON.stringify(DB))}catch(e){}};
+const L5='ABCDEF';
+/* ---------- sekmeler ---------- */
+function tab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));if(t=='res')rres();if(t=='exm')rex();ra();if(t!='scn')stopCam();$('ff').style.display=t=='scn'?'none':''}
+$('nav').onclick=e=>{if(e.target.dataset.t)tab(e.target.dataset.t)};
+/* ---------- yapılandırma ---------- */
+function rc(){$('cw').textContent=S.res.length?'⚠ Bu sınavda '+S.res.length+' kâğıt okunmuş. Yapıyı (ders/soru/şık/hane) değiştirirseniz daha önce basılmış formlar uyuşmaz; formu yeniden basmanız gerekir.':'';$('nm').value=S.name;$('ic').value=S.idCols;$('key').value=S.key;$('ro').value=S.roster||'';
+$('cl').innerHTML=S.courses.map((c,i)=>`<div class=row><input data-i=${i} data-f=n value="${esc(c.n)}"><input type=number data-i=${i} data-f=q value=${c.q} min=1 max=100><input type=number data-i=${i} data-f=o value=${c.o} min=2 max=6><button data-a=u data-i=${i}>↑</button><button data-a=d data-i=${i}>↓</button><button data-a=x data-i=${i}>✕</button></div>`).join('')}
+$('cl').oninput=e=>{const t=e.target,c=S.courses[t.dataset.i];if(!c)return;c[t.dataset.f]=t.dataset.f=='n'?t.value:Math.max(2,Math.min(100,+t.value||1));save()};
+$('cl').onclick=e=>{const a=e.target.dataset.a,i=+e.target.dataset.i;if(!a)return;const C=S.courses;
+if(a=='x')C.splice(i,1);if(a=='u'&&i>0)[C[i-1],C[i]]=[C[i],C[i-1]];if(a=='d'&&i<C.length-1)[C[i+1],C[i]]=[C[i],C[i+1]];save();rc()};
+$('add').onclick=()=>{S.courses.push({n:'Ders '+(S.courses.length+1),q:20,o:5});save();rc()};
+$('nm').oninput=e=>{S.name=e.target.value;save()};$('key').oninput=e=>{S.key=e.target.value;save()};$('ro').oninput=e=>{S.roster=e.target.value;save()};
+$('ic').oninput=e=>{S.idCols=Math.max(1,Math.min(12,+e.target.value||1));save()};
+$('mk').onclick=()=>{S.courses.forEach(c=>{c.o=Math.max(2,Math.min(6,c.o))});S.formed=true;save();rf();tab('frm')};
+/* ---------- form yerleşimi (mm) ---------- */
+const FID=[[12,12],[198,12],[12,285],[198,285],[105,12],[105,285],[58,12],[152,12],[58,285],[152,285],[12,80],[12,148],[12,216],[198,80],[198,148],[198,216]];
+function lay(C){const it=[],lb=[],R0=112,mo=Math.max(...C.courses.map(c=>c.o));
+for(let c=0;c<C.idCols;c++)for(let d=0;d<10;d++)it.push({k:'i',c,d,r:2,x:22+c*6.5,y:58+d*5});
+const flow=(s,m,em)=>{const RH=5.5*s,ROWS=Math.floor((272-R0)/RH),W=s*(16+(mo-1)*6),nc=Math.floor(176/W);let col=0,r=0;const pl=[];
+const hd=t=>{if(em)pl.push({col,r,t,b:1});r++};
+C.courses.forEach((co,ci)=>{if(m=='A'){if(ci&&r>0){col++;r=0}}else if(r>ROWS-3){col++;r=0}
+hd(co.n);for(let q=0;q<co.q;q++){if(r>=ROWS){col++;r=0;hd(co.n+' (devam)')}if(em)pl.push({col,r,ci,q,o:co.o});r++}});
+const used=col+1;
+if(em){const x0=17+Math.max(0,(176-used*W)/2);pl.forEach(p=>{const y=R0+p.r*RH,cx=x0+p.col*W;if(p.b)lb.push({x:cx,y,t:p.t,b:1});else{lb.push({x:cx+8*s,y,t:p.q+1,f:2.4*s});for(let o=0;o<p.o;o++)it.push({k:'q',ci:p.ci,q:p.q,o,r:2*s,f:2.2*s,x:cx+11*s+o*6*s,y})}})}
+return used<=nc};
+let s=1,m='A',f=0;for(let t=1;t>=.8&&!f;t-=.04)if(flow(t,'A',0)){s=t;m='A';f=1}
+for(let t=1;t>=.7&&!f;t-=.04)if(flow(t,'B',0)){s=t;m='B';f=1}
+if(!f){s=.7;m='B'}
+const ok=flow(s,m,1);
+return{it,lb,warn:ok?'':'Uyarı: sorular en küçük ölçekte bile sığmıyor (toplam soru sayısını azaltın).'}}
+const ser=C=>'OMR1|'+S.id+'|'+encodeURIComponent(C.name)+'|'+C.idCols+'|'+C.courses.map(c=>encodeURIComponent(c.n)+','+c.q+','+c.o).join(';');
+function parse(t){const p=t.split('|');return{uid:p[1],name:decodeURIComponent(p[2]),idCols:+p[3],courses:p[4].split(';').map(x=>{const a=x.split(',');return{n:decodeURIComponent(a[0]),q:+a[1],o:+a[2]}})}}
+function rf(){const{it,lb,warn}=lay(S);$('wn').textContent=warn;
+let s=`<svg width="210mm" height="297mm" viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif"><rect width="210" height="297" fill="#fff"/>`;
+FID.forEach(([x,y])=>s+=`<rect x="${x-4}" y="${y-4}" width="8" height="8" fill="#000"/>`);
+s+=`<text x="105" y="26" font-size="6" font-weight="700" text-anchor="middle">${esc(S.name)}</text><text x="22" y="34" font-size="3">Ad Soyad: ..................................................</text><text x="22" y="44" font-size="3">Sınıf / Salon: ..............................</text>`;
+s+=`<text x="22" y="53" font-size="2.6" fill="#444">ÖĞRENCİ NUMARASI</text>`;
+const q=qrcode(0,'M');q.addData(ser(S));q.make();const n=q.getModuleCount(),m=34/(n+0);
+for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))s+=`<rect x="${(152+c*m).toFixed(2)}" y="${(28+r*m).toFixed(2)}" width="${(m+.03).toFixed(2)}" height="${(m+.03).toFixed(2)}"/>`;
+lb.forEach(l=>s+=l.b?`<text x="${l.x}" y="${l.y+1}" font-size="3" font-weight="700">${esc(l.t)}</text>`:`<text x="${l.x}" y="${l.y+.9}" font-size="${l.f}" text-anchor="end">${l.t}</text>`);
+it.forEach(b=>s+=`<circle cx="${b.x}" cy="${b.y}" r="${b.r}" fill="none" stroke="#000" stroke-width=".25"/><text x="${b.x}" y="${b.y+.8}" font-size="${b.f||2.2}" fill="#aaa" text-anchor="middle">${b.k=='i'?b.d:L5[b.o]}</text>`);
+s+='</svg>';$('sheet').innerHTML=s;SVGT=s;png(s)}
+let SVGT='';
+function png(s){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=2480;c.height=3508;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{$('png').src=c.toDataURL('image/png');$('png').style.display='block'}catch(e){}};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)}
+/* ---------- görüntü işleme ---------- */
+const V = $('vid'), cv = $('cv'), cx = cv.getContext('2d', { willReadFrequently: true });
+const ac = document.createElement('canvas'), ax = ac.getContext('2d', { willReadFrequently: true });
+ac.width = 960;
+ac.height = 720;
+let qloc = null, qtick = 0;
+
+function vmode(c) {
+  V.style.display = c ? 'block' : 'none';
+  cv.style.position = c ? 'absolute' : 'relative';
+  cv.style.height = c ? '100%' : 'auto';
+}
+
+let run = false, paused = false, stream = null, lock = null, prev = null, stab = 0, qrC = null, qt = 0, lastT = 0, cur = null;
+let waitGap = 0, gapN = 0, lastMsg = '', qrForce = 0, missN = 0;
+const hc = document.createElement('canvas'), hx = hc.getContext('2d', { willReadFrequently: true });
+function hiRes() {
+  if (cmode !== 'v' || !V.videoWidth) return null;
+  const HW = Math.min(V.videoWidth, 1440);
+  if (HW < ac.width * 1.08) return null;
+  const HH = Math.round(V.videoHeight * HW / V.videoWidth);
+  hc.width = HW; hc.height = HH;
+  hx.drawImage(V, 0, 0, HW, HH);
+  return { img: hx.getImageData(0, 0, HW, HH), k: HW / ac.width };
+}
+const scaleLoc = (l, k) => {
+  const o = {};
+  ['topLeftCorner', 'topRightCorner', 'bottomRightCorner', 'bottomLeftCorner'].forEach(n => { o[n] = { x: l[n].x * k, y: l[n].y * k }; });
+  return o;
+};
+/* ---------- ses ---------- */
+let AU = null, sndOn = true;
+try { sndOn = localStorage.getItem('optik_snd') !== '0'; } catch (_) {}
+function initAudio() {
+  try {
+    if (!AU) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) AU = new AC(); }
+    if (AU && AU.state === 'suspended') AU.resume();
+  } catch (_) {}
+}
+function tone(f, t0, d, v) {
+  const o = AU.createOscillator(), g = AU.createGain(), t = AU.currentTime + t0;
+  o.type = 'sine'; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(v, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(AU.destination);
+  o.start(t); o.stop(t + d + 0.03);
+}
+function beep(k) {
+  if (!sndOn) return;
+  try {
+    initAudio();
+    if (AU) {
+      if (k === 'ok') { tone(988, 0, .12, .6); tone(1319, .13, .2, .6); }
+      else if (k === 'warn') { tone(392, 0, .2, .6); tone(311, .22, .3, .6); }
+      else { tone(1175, 0, .09, .4); }
+    }
+    if (navigator.vibrate) navigator.vibrate(k === 'warn' ? [90, 60, 90] : k === 'ok' ? 60 : 30);
+  } catch (_) {}
+}
+let BD = null, bdBusy = false;
+try { if ('BarcodeDetector' in window) BD = new BarcodeDetector({ formats: ['qr_code'] }); } catch (_) { BD = null; }
+async function bdTry(src, k) {
+  if (!BD || bdBusy || qrC) return;
+  bdBusy = true;
+  try {
+    const res = await BD.detect(src);
+    for (const b of res) {
+      if (qrC || !b.rawValue || b.rawValue.indexOf('OMR1|') != 0) continue;
+      const p = parse(b.rawValue);
+      if (!p) continue;
+      qrC = p;
+      const c = b.cornerPoints;
+      if (c && c.length === 4) qloc = { topLeftCorner: { x: c[0].x * k, y: c[0].y * k }, topRightCorner: { x: c[1].x * k, y: c[1].y * k }, bottomRightCorner: { x: c[2].x * k, y: c[2].y * k }, bottomLeftCorner: { x: c[3].x * k, y: c[3].y * k } };
+      DBG.log('QR: tarayıcı çözümleyici ✓ «' + p.name + '»', 'ok');
+      $('mm').innerHTML = '';
+      if (qrC.uid && qrC.uid !== S.id && !IGN[qrC.uid]) mism(qrC);
+    }
+  } catch (e) { DBG.log('BarcodeDetector hata: ' + e.name, 'warn'); }
+  bdBusy = false;
+}
+const autoOn = () => { const c = $('auto'); return !!(c && c.checked); };
+const stat = (t, c) => { $('st').textContent = t; $('st').style.color = c || ''; };
+
+function hom(F, P) {
+  const R = [];
+  F.forEach(([X, Y], i) => {
+    const [x, y] = P[i];
+    R.push(
+      [X, Y, 1, 0, 0, 0, -x * X, -x * Y, x],
+      [0, 0, 0, X, Y, 1, -y * X, -y * Y, y]
+    );
+  });
+  const A = Array.from({ length: 8 }, (_, i) =>
+    Array.from({ length: 9 }, (_, j) => R.reduce((s, r) => s + r[i] * r[j], 0))
+  );
+  for (let i = 0; i < 8; i++) {
+    let m = i;
+    for (let r = i + 1; r < 8; r++) {
+      if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    }
+    [A[i], A[m]] = [A[m], A[i]];
+    if (Math.abs(A[i][i]) < 1e-12) return null;
+    for (let r = 0; r < 8; r++) {
+      if (r == i) continue;
+      const f = A[r][i] / A[i][i];
+      for (let c = i; c < 9; c++) A[r][c] -= f * A[i][c];
+    }
+  }
+  return A.map((r, i) => r[8] / r[i]);
+}
+
+const mp = (H, X, Y) => {
+  const w = H[6] * X + H[7] * Y + 1 || 1e-12;
+  return [(H[0] * X + H[1] * Y + H[2]) / w, (H[3] * X + H[4] * Y + H[5]) / w];
+};
+
+function find(g, w, h) {
+  const R = Math.max(30, Math.round(Math.min(w, h) * 0.06));
+  const w1 = w + 1, I = new Int32Array(w1 * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let r = 0;
+    for (let x = 0; x < w; x++) {
+      r += g[y * w + x];
+      I[(y + 1) * w1 + x + 1] = I[y * w1 + x + 1] + r;
+    }
+  }
+  const B = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+      const m = (I[y1 * w1 + x1] - I[y0 * w1 + x1] - I[y1 * w1 + x0] + I[y0 * w1 + x0]) / ((x1 - x0) * (y1 - y0));
+      B[y * w + x] = g[y * w + x] < m - 22 ? 1 : 0;
+    }
+  }
+  const st = new Int32Array(w * h), C = [];
+  for (let i = 0; i < w * h; i++) {
+    if (B[i] !== 1) continue;
+    let sp = 0, a = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    st[sp++] = i;
+    B[i] = 2;
+    while (sp) {
+      const p = st[--sp], x = p % w, y = (p / w) | 0;
+      a++;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (x > 0 && B[p - 1] === 1) { B[p - 1] = 2; st[sp++] = p - 1; }
+      if (x < w - 1 && B[p + 1] === 1) { B[p + 1] = 2; st[sp++] = p + 1; }
+      if (y > 0 && B[p - w] === 1) { B[p - w] = 2; st[sp++] = p - w; }
+      if (y < h - 1 && B[p + w] === 1) { B[p + w] = 2; st[sp++] = p + w; }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (bw > 12 && bw < 120 && bh > 12 && bh < 120 && bw / bh > .7 && bw / bh < 1.45 && a / (bw * bh) > .6) {
+      C.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, a });
+    }
+  }
+  if (C.length < 4) return null;
+
+  const cs = C.slice().sort((a, b) => b.a - a.a);
+  let K = null;
+  for (let i = 0; i < cs.length; i++) {
+    const ref = cs[i].a;
+    const grp = cs.filter(c => c.a <= ref && c.a >= 0.45 * ref);
+    if (grp.length >= 4) { K = grp; break; }
+  }
+  if (!K) return null;
+
+  const pk = f => K.reduce((b, c) => f(c) > f(b) ? c : b);
+  const tl = pk(c => -(c.x + c.y)), br = pk(c => c.x + c.y), tr = pk(c => c.x - c.y), bl = pk(c => c.y - c.x);
+  if (new Set([tl, tr, bl, br]).size < 4) return null;
+  const q = [tl, tr, bl, br].map(c => [c.x, c.y]);
+  const t = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]);
+  const l = Math.hypot(q[2][0] - q[0][0], q[2][1] - q[0][1]);
+  const r = t / l;
+  return r > .45 && r < .95 ? { q, K } : null;
+}
+
+function analyze(once) {
+  const w = ac.width, h = ac.height, img = ax.getImageData(0, 0, w, h), d = img.data, g = new Uint8Array(w * h);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+
+  if (!qrC && !waitGap && BD && !bdBusy) bdTry(ac, 1);
+  if (!qrC && !waitGap && (once || (qtick++ & 1) == 0)) {
+    try {
+      const r = jsQR(d, w, h, { inversionAttempts: 'dontInvert' });
+      if (r && r.data.indexOf('OMR1|') == 0) {
+        const p = parse(r.data);
+        if (p) {
+          qrC = p;
+          qloc = r.location;
+          $('mm').innerHTML = '';
+          if (qrC.uid && qrC.uid !== S.id && !IGN[qrC.uid]) {
+            lock = null;
+            return mism(qrC);
+          }
+        }
+      }
+    } catch (e) {
+      qrC = null;
+    }
+  }
+
+  const f = find(g, w, h), q = f && f.q;
+  if (waitGap) {
+    lock = null;
+    if (!q) {
+      if (++gapN >= 3) { waitGap = 0; gapN = 0; stat('Sıradaki formu çerçeveye alın'); }
+      else stat(lastMsg, 'var(--ac)');
+    } else { gapN = 0; stat(lastMsg, 'var(--ac)'); }
+    return;
+  }
+  lock = q;
+  if (!q) {
+    if (prev && ++missN <= 2) { lock = prev; return; }
+    missN = 0;
+    stab = 0;
+    prev = null;
+    stat(qrC ? 'QR okundu: «' + qrC.name + '» — dört köşe karesi görünsün' : 'Form aranıyor… QR ve dört köşe karesi görünsün', '');
+    return;
+  }
+  missN = 0;
+  let mv = 1e9;
+  if (prev) mv = Math.max(...q.map((p, i) => Math.hypot(p[0] - prev[i][0], p[1] - prev[i][1])));
+  if (mv < w * 0.012) stab++;
+  else if (mv > w * 0.035) stab = 0;
+  prev = q;
+  if (!once && stab < 2) {
+    stat('Kilitleniyor… ' + stab + '/2 — sabit tutun', 'var(--am)');
+    return;
+  }
+  const hr = once ? null : hiRes();
+  if (hr) {
+    const k = hr.k, ql = qloc;
+    if (qrC && qloc) qloc = scaleLoc(qloc, k);
+    readForm(hr.img, null, hr.img.width, hr.img.height, q.map(p => [p[0] * k, p[1] * k]), once, f.K.map(c => ({ x: c.x * k, y: c.y * k, a: c.a * k * k })));
+    if (!cur) qloc = ql;
+  } else {
+    readForm(img, g, w, h, q, once, f.K);
+  }
+}
+
+function pick(ds) {
+  if (!ds.length) return [-1, 0];
+  let mi = 0;
+  ds.forEach((v, i) => { if (v > ds[mi]) mi = i; });
+  const mx = ds[mi];
+  if (mx < .13) {
+    const sec = Math.max(0, ...ds.filter((v, i) => i != mi));
+    return (mx >= .07 && mx - sec >= .04) ? [mi, 1] : [-1, 0];
+  }
+  const o = ds.filter((v, i) => i != mi && v > Math.max(.14, .50 * mx));
+  if (o.length) {
+    const sc = Math.max(...o);
+    return [mi, mx >= 1.15 * sc ? 1 : 2];
+  }
+  return [mi, mx < .22 ? 1 : 0];
+}
+
+function readQrWarped(img, w, h, H) {
+  const d = img.data, PPM = 8, X0 = 144, Y0 = 20, cW = 50 * PPM, cH = 50 * PPM, pad = 24;
+  const qg = new Uint8Array(cW * cH), hist = new Int32Array(256);
+  for (let cy = 0; cy < cH; cy++) {
+    for (let cx0 = 0; cx0 < cW; cx0++) {
+      const [sxp, syp] = mp(H, X0 + cx0 / PPM, Y0 + cy / PPM);
+      let lv = 255;
+      const ix = Math.floor(sxp), iy = Math.floor(syp);
+      if (ix >= 0 && iy >= 0 && ix < w - 1 && iy < h - 1) {
+        const fx = sxp - ix, fy = syp - iy;
+        const i00 = (iy * w + ix) * 4, i10 = i00 + 4, i01 = i00 + w * 4, i11 = i01 + 4;
+        const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+        const r0 = d[i00] * w00 + d[i10] * w10 + d[i01] * w01 + d[i11] * w11;
+        const g0 = d[i00 + 1] * w00 + d[i10 + 1] * w10 + d[i01 + 1] * w01 + d[i11 + 1] * w11;
+        const b0 = d[i00 + 2] * w00 + d[i10 + 2] * w10 + d[i01 + 2] * w01 + d[i11 + 2] * w11;
+        lv = (r0 * 64 + g0 * 128 + b0 * 64) >> 8;
+      }
+      qg[cy * cW + cx0] = lv;
+      hist[lv]++;
+    }
+  }
+  const pct = f => { let sum = 0, tgt = qg.length * f; for (let v = 0; v < 256; v++) { sum += hist[v]; if (sum >= tgt) return v; } return 255; };
+  const pLo = pct(0.03), pHi = pct(0.97), span = Math.max(20, pHi - pLo);
+  const qs = new Uint8Array(cW * cH);
+  for (let i = 0; i < qs.length; i++) { const v = Math.round((qg[i] - pLo) * 255 / span); qs[i] = v < 0 ? 0 : v > 255 ? 255 : v; }
+
+  const blur3 = (a, W, Hh) => {
+    const o = new Uint8Array(W * Hh);
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      let sum = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) { const yy = y + dy; if (yy < 0 || yy >= Hh) continue; for (let dx = -1; dx <= 1; dx++) { const xx = x + dx; if (xx < 0 || xx >= W) continue; sum += a[yy * W + xx]; n++; } }
+      o[y * W + x] = sum / n;
+    }
+    return o;
+  };
+  const down2 = (a, W, Hh) => {
+    const w2 = W >> 1, h2 = Hh >> 1, o = new Uint8Array(w2 * h2);
+    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+      const p = 2 * y * W + 2 * x;
+      o[y * w2 + x] = (a[p] + a[p + 1] + a[p + W] + a[p + W + 1]) >> 2;
+    }
+    return { a: o, W: w2, Hh: h2 };
+  };
+  const adapt = (a, W, Hh, R, C) => {
+    const w1 = W + 1, II = new Int32Array(w1 * (Hh + 1)), o = new Uint8Array(W * Hh);
+    for (let y = 0; y < Hh; y++) { let rs = 0; for (let x = 0; x < W; x++) { rs += a[y * W + x]; II[(y + 1) * w1 + x + 1] = II[y * w1 + x + 1] + rs; } }
+    for (let y = 0; y < Hh; y++) {
+      const y0 = Math.max(0, y - R), y1 = Math.min(Hh, y + R + 1);
+      for (let x = 0; x < W; x++) {
+        const x0 = Math.max(0, x - R), x1 = Math.min(W, x + R + 1);
+        const m = (II[y1 * w1 + x1] - II[y0 * w1 + x1] - II[y1 * w1 + x0] + II[y0 * w1 + x0]) / ((x1 - x0) * (y1 - y0));
+        o[y * W + x] = a[y * W + x] < m - C ? 0 : 255;
+      }
+    }
+    return o;
+  };
+  const tryJ = (a, W, Hh, ds, tag) => {
+    const PW = W + 2 * pad, PH = Hh + 2 * pad, rgba = new Uint8ClampedArray(PW * PH * 4);
+    rgba.fill(255);
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+      const v = a[y * W + x], p = ((y + pad) * PW + x + pad) * 4;
+      rgba[p] = rgba[p + 1] = rgba[p + 2] = v;
+    }
+    let r = null;
+    try { r = jsQR(rgba, PW, PH, { inversionAttempts: 'dontInvert' }); } catch (_) {}
+    if (r && r.data && r.data.indexOf('OMR1|') == 0) {
+      const mapPt = pt => { const [ix, iy] = mp(H, X0 + ((pt.x - pad) * ds) / PPM, Y0 + ((pt.y - pad) * ds) / PPM); return { x: ix, y: iy }; };
+      const L = r.location;
+      return { data: r.data, mode: tag, loc: { topLeftCorner: mapPt(L.topLeftCorner), topRightCorner: mapPt(L.topRightCorner), bottomRightCorner: mapPt(L.bottomRightCorner), bottomLeftCorner: mapPt(L.bottomLeftCorner) } };
+    }
+    return null;
+  };
+
+  const qd = $('qdbg');
+  const show = () => {
+    if (!qd) return;
+    qd.width = cW; qd.height = cH;
+    const id = qd.getContext('2d').createImageData(cW, cH);
+    for (let i = 0; i < qs.length; i++) { id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = qs[i]; id.data[i * 4 + 3] = 255; }
+    qd.getContext('2d').putImageData(id, 0, 0);
+    qd.style.display = 'block';
+  };
+
+  let hit = tryJ(qs, cW, cH, 1, 'QR(düz)');
+  if (!hit) hit = tryJ(adapt(qs, cW, cH, 32, 10), cW, cH, 1, 'QR(bw-32/10)');
+  if (!hit) hit = tryJ(adapt(qs, cW, cH, 48, 18), cW, cH, 1, 'QR(bw-48/18)');
+  let bq = null;
+  if (!hit) { bq = blur3(qs, cW, cH); hit = tryJ(adapt(bq, cW, cH, 32, 8), cW, cH, 1, 'QR(blur-bw)'); }
+  let dn = null;
+  if (!hit) { dn = down2(qs, cW, cH); hit = tryJ(dn.a, dn.W, dn.Hh, 2, 'QR(yarı-boy)'); }
+  if (!hit && dn) hit = tryJ(adapt(dn.a, dn.W, dn.Hh, 16, 10), dn.W, dn.Hh, 2, 'QR(yarı-bw)');
+  if (hit) { if (qd) qd.style.display = 'none'; return hit; }
+  show();
+  try {
+    const r3 = jsQR(d, w, h, { inversionAttempts: 'dontInvert' });
+    if (r3 && r3.data && r3.data.indexOf('OMR1|') == 0) return { data: r3.data, loc: r3.location, mode: 'QR(tam)' };
+  } catch (_) {}
+  return null;
+}
+
+function readForm(img, g, w, h, q, once, K) {
+  // 1) Dış köşeler ve kenar karelerinden homografi (H)
+  const Fp = FID.slice(0, 4), Pp = q.slice(), H0 = hom(Fp, Pp);
+  if (!H0) {
+    stat('Köşe noktaları hizalanamadı — formu düz tutun', 'var(--am)');
+    return;
+  }
+  const extraMatched = [];
+  FID.slice(4).forEach(f => {
+    const [a, b] = mp(H0, f[0], f[1]);
+    let best = null, bd = 1e9;
+    K.forEach(c => {
+      const d = Math.hypot(c.x - a, c.y - b);
+      if (d < bd) { bd = d; best = c; }
+    });
+    if (best && bd < .04 * w) {
+      Fp.push(f);
+      Pp.push([best.x, best.y]);
+      extraMatched.push({ x: best.x, y: best.y, d: Math.round(bd) });
+    }
+  });
+  const H = hom(Fp, Pp) || H0;
+
+  const fx0 = FID[0][0], fy0 = FID[0][1];
+  const sx = FID[1][0] - fx0, sy = FID[2][1] - fy0;
+  if (Math.abs(sx) < 10 || Math.abs(sy) < 10) {
+    stat('Form koordinatları geçersiz.', 'var(--wr)');
+    return;
+  }
+  const pxPerMm = 5;
+  const WW = Math.min(1000, Math.max(560, Math.round(Math.abs(sx) * pxPerMm)));
+  const WH = Math.round(WW * Math.abs(sy / sx));
+  const ppmX = WW / Math.abs(sx), ppmY = WH / Math.abs(sy);
+
+  // 2) QR kodu önce düzleştirilmiş sağ-üst bölgeden oku
+  let C = qrC;
+  let src = qrC ? 'QR(önbellek)' : '';
+  if (!C) {
+    const qrHit = readQrWarped(img, w, h, H, fx0, fy0, sx, sy, WW, WH);
+    if (qrHit) {
+      const p = parse(qrHit.data);
+      if (p) { C = qrC = p; qloc = qrHit.loc; src = qrHit.mode; DBG.log('QR ✓ ' + qrHit.mode + ' «' + p.name + '»', 'ok'); $('mm').innerHTML = ''; }
+    }
+    if (!C) {
+      DBG.log('QR(düzleştirilmiş) çözülemedi (kare=' + w + 'x' + h + ')', 'warn');
+      if (BD && !bdBusy && !qrC) bdTry(hc.width === w ? hc : ac, hc.width === w ? ac.width / w : 1);
+      if (!qrForce) {
+        if (!once && ++qt < 5) {
+          stat('Kilitlendi — QR okunuyor…', 'var(--am)');
+          return;
+        }
+        stat('QR kod okunamadı — formu biraz yaklaştırın, parlama/gölgeyi azaltın', 'var(--wr)');
+        if (!$('mm').querySelector('[data-m=fq]')) {
+          $('mm').innerHTML = `<div class=mm><b>⚠ QR okunamadı.</b> Sistem kendisi tekrar deniyor. İsterseniz aktif sınavın yapısıyla okutabilirsiniz (form başka sınava aitse yanlış okur).<div class=g><button data-m=fq>«${esc(S.name)}» yapısıyla yine de oku</button></div></div>`;
+        }
+        return;
+      }
+      C = S;
+      src = 'S(FALLBACK!)';
+    }
+  }
+  if (!C) { C = S; src = 'S(boş)'; }
+  if (C !== S && C.uid && C.uid !== S.id && !IGN[C.uid]) return mism(C);
+  qt = 0;
+
+  // 3) Tüm formu düzleştir (kuşbakışı) — mavi ışıkta da kontrastı koruyan parlaklık
+  const d = img.data;
+  const wg = new Uint8Array(WW * WH);
+  const h0 = H[0], h1 = H[1], h2 = H[2], h3 = H[3], h4 = H[4], h5 = H[5], h6 = H[6], h7 = H[7];
+  for (let v = 0; v < WH; v++) {
+    const Y = fy0 + (v / WH) * sy;
+    const h1Y = h1 * Y + h2, h4Y = h4 * Y + h5, h7Y = h7 * Y + 1;
+    const rowOff = v * WW;
+    for (let u = 0; u < WW; u++) {
+      const X = fx0 + (u / WW) * sx;
+      const div = h6 * X + h7Y;
+      let lv = 255;
+      if (Math.abs(div) > 1e-12) {
+        const ix = Math.round((h0 * X + h1Y) / div);
+        const iy = Math.round((h3 * X + h4Y) / div);
+        if (ix >= 0 && iy >= 0 && ix < w && iy < h) {
+          const idx = (iy * w + ix) * 4;
+          lv = (d[idx] * 64 + d[idx + 1] * 128 + d[idx + 2] * 64) >> 8;
+        }
+      }
+      wg[rowOff + u] = lv;
+    }
+  }
+
+  // 4) Blok tabanlı yerel kâğıt parlaklık haritası (7 mm bloklarda 90. yüzdelik)
+  const BS = 28;
+  const gx = Math.ceil(WW / BS), gy = Math.ceil(WH / BS);
+  const bg = new Float32Array(gx * gy);
+  const h256 = new Int32Array(256);
+  let minBg = 255, maxBg = 0;
+  for (let by = 0; by < gy; by++) {
+    const y0 = by * BS, y1 = Math.min(WH, y0 + BS);
+    for (let bx = 0; bx < gx; bx++) {
+      const x0 = bx * BS, x1 = Math.min(WW, x0 + BS);
+      h256.fill(0);
+      let cnt = 0;
+      for (let y = y0; y < y1; y += 2) {
+        const ro = y * WW;
+        for (let x = x0; x < x1; x += 2) { h256[wg[ro + x]]++; cnt++; }
+      }
+      let sum = 0, tgt = cnt * 0.90, val = 255;
+      for (let k = 0; k < 256; k++) { sum += h256[k]; if (sum >= tgt) { val = k; break; } }
+      val = Math.max(20, val);
+      bg[by * gx + bx] = val;
+      if (val < minBg) minBg = val;
+      if (val > maxBg) maxBg = val;
+    }
+  }
+  const bgAt = (u, v) => {
+    const fx = Math.max(0, Math.min(gx - 1, u / BS - 0.5));
+    const fy = Math.max(0, Math.min(gy - 1, v / BS - 0.5));
+    const ix = gx > 1 ? Math.min(gx - 2, Math.floor(fx)) : 0;
+    const iy = gy > 1 ? Math.min(gy - 2, Math.floor(fy)) : 0;
+    const ix1 = gx > 1 ? ix + 1 : 0;
+    const iy1 = gy > 1 ? iy + 1 : 0;
+    const tx = fx - ix, ty = fy - iy;
+    const a = bg[iy * gx + ix], b0 = bg[iy * gx + ix1];
+    const c = bg[iy1 * gx + ix], d0 = bg[iy1 * gx + ix1];
+    return (a * (1 - tx) + b0 * tx) * (1 - ty) + (c * (1 - tx) + d0 * tx) * ty;
+  };
+
+  // 5) Her baloncuğu düzleştirilmiş + gölgesi alınmış görüntüden örnekle
+  const sc = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) / Math.abs(sx);
+  const { it } = lay(C);
+  it.forEach(b => {
+    const [px0, py0] = mp(H, b.x, b.y);
+    b.px = px0;
+    b.py = py0;
+    const u = ((b.x - fx0) / sx) * WW;
+    const v = ((b.y - fy0) / sy) * WH;
+    const rPx = Math.max(3, b.r * (ppmX + ppmY) * 0.5);
+    const ri = Math.max(2, 0.55 * rPx);
+    const r2 = ri * ri, riInt = Math.ceil(ri);
+    let sNorm = 0, sBg = 0, n = 0;
+    for (let dy = -riInt; dy <= riInt; dy++) {
+      const vv = Math.round(v + dy);
+      if (vv < 0 || vv >= WH) continue;
+      for (let dx = -riInt; dx <= riInt; dx++) {
+        if (dx * dx + dy * dy > r2) continue;
+        const uu = Math.round(u + dx);
+        if (uu < 0 || uu >= WW) continue;
+        const lp = Math.max(25, bgAt(uu, vv));
+        sNorm += Math.min(1, wg[vv * WW + uu] / lp);
+        sBg += lp;
+        n++;
+      }
+    }
+    b.m = n ? (sNorm / n) * 255 : 255;
+    b.bg = n ? sBg / n : 255;
+    b.rawD = Math.max(0, 1 - b.m / 255);
+  });
+
+  const med = a => { if (!a.length) return 0; const t = a.slice().sort((x, y) => x - y); return t[t.length >> 1]; };
+  const bq = {}, bi = {};
+  it.forEach(b => { if (b.k == 'q') (bq[b.o] = bq[b.o] || []).push(b.rawD); else (bi[b.d] = bi[b.d] || []).push(b.rawD); });
+  const biasQ = {}, biasI = {};
+  Object.keys(bq).forEach(k => { biasQ[k] = Math.min(0.25, med(bq[k])); });
+  Object.keys(bi).forEach(k => { biasI[k] = Math.min(0.25, med(bi[k])); });
+  it.forEach(b => { b.rawD = Math.max(0, (b.rawD - (b.k == 'q' ? biasQ[b.o] : biasI[b.d])) || 0); });
+
+  // 6) Satır / sütun içi en açık şıkları baz alarak gölge ve baskı harf etkisini sıfırla
+  const applyGroup = grp => {
+    if (!grp.length) return [-1, 0];
+    const s = grp.map(b => b.rawD).sort((a, b) => a - b);
+    const k = s.length <= 1 ? 0 : Math.max(1, Math.min(s.length - 1, Math.round(s.length * 0.4)));
+    const ref = k ? Math.min(0.30, s.slice(0, k).reduce((a, v) => a + v, 0) / k) : 0;
+    grp.forEach(b => { b.d = Math.max(0, b.rawD - ref); });
+    return pick(grp.map(b => b.d));
+  };
+
+  const ids = [], ans = C.courses.map(c => Array.from({ length: c.q }, () => []));
+  for (let c = 0; c < C.idCols; c++) {
+    ids.push(applyGroup(it.filter(b => b.k == 'i' && b.c == c).sort((a, b) => a.y - b.y)));
+  }
+  C.courses.forEach((co, ci) => {
+    for (let k = 0; k < co.q; k++) {
+      ans[ci][k] = applyGroup(it.filter(b => b.k == 'q' && b.ci == ci && b.q == k).sort((a, b) => a.o - b.o));
+    }
+  });
+
+  const all = ids.concat(...ans);
+  const bad = all.filter(x => x[1] == 2).length;
+  const wrn = all.filter(x => x[1] == 1).length;
+  const empty = all.filter(x => x[0] < 0).length;
+
+  if (typeof DBG !== 'undefined') {
+    DBG.log(
+      `OKUM: kaynak=${src} sınav="${C.name}" kare=${w}x${h} warp=${WW}x${WH} ` +
+      `FID=${Fp.length}/${FID.length} BG=[${Math.round(minBg)}..${Math.round(maxBg)}] ` +
+      `ok=${all.length - empty - bad - wrn} tur=${wrn} kır=${bad} boş=${empty}`,
+      src.includes('FALLBACK') ? 'warn' : 'ok'
+    );
+  }
+
+  cur = { C, ids, ans, img, q, it, sc, pp: extraMatched.map(e => [e.x, e.y]) };
+  paused = true;
+  stat(bad ? `Okundu — ${bad} belirsiz işaret var, kontrol edin` : 'Okundu ✓ — kontrol edip onaylayın', bad ? 'var(--am)' : 'var(--ac)');
+  rv();
+  const clean = !bad && !wrn && ids.every(x => x[0] >= 0);
+  beep(clean ? 'ok' : 'warn');
+  if (clean && autoOn() && run && cur && cur.ei == null) {
+    const no = idStr(ids);
+    if (!S.res.some(x => x.no == no)) {
+      const mine = cur;
+      stat('Okundu ✓ ' + (who(ids)[1] || no) + ' — otomatik kaydediliyor…', 'var(--ac)');
+      setTimeout(() => { if (cur === mine && paused) ok(); }, 900);
+    } else {
+      stat('Okundu — ' + no + ' daha önce okunmuş, onay bekliyor', 'var(--am)');
+    }
+  }
+}
+
+const roster = () => {
+  const m = {};
+  (S.roster || '').split('\n').forEach(l => {
+    const a = l.trim().match(/^(\d+)[\s;,]+(.+)$/);
+    if (a) m[+a[1]] = a[2].trim();
+  });
+  return m;
+};
+const idStr = ids => ids.map(x => x[0] >= 0 ? x[0] : x[0] == -2 ? '*' : '?').join('');
+const who = ids => {
+  const n = idStr(ids);
+  return [n, /^\d+$/.test(n) ? roster()[+n] || null : null];
+};
+const nameTag = (no, ad) => !(S.roster || '').trim() ? '' : ad
+  ? `<span style="color:var(--gl);font-weight:700">→ ${esc(ad)}</span>`
+  : `<span class=warn>→ ${/^\d+$/.test(no) ? 'listede yok' : 'numara eksik'}</span>`;
+
+function paint() {
+  if (!cur || !cur.img) return;
+  if (cv.width !== cur.img.width || cv.height !== cur.img.height) { cv.width = cur.img.width; cv.height = cur.img.height; }
+  const LW = cur.img.width / 800;
+  cx.putImageData(cur.img, 0, 0);
+  cx.strokeStyle = '#2ecc71';
+  cx.lineWidth = 5 * LW;
+  cx.beginPath();
+  [0, 1, 3, 2, 0].forEach((k, i) => i ? cx.lineTo(...cur.q[k]) : cx.moveTo(...cur.q[k]));
+  cx.stroke();
+
+  if (qloc) {
+    cx.strokeStyle = '#1fd6e0';
+    cx.lineWidth = 3 * LW;
+    cx.beginPath();
+    ['topLeftCorner', 'topRightCorner', 'bottomRightCorner', 'bottomLeftCorner', 'topLeftCorner']
+      .forEach((k, i) => i ? cx.lineTo(qloc[k].x, qloc[k].y) : cx.moveTo(qloc[k].x, qloc[k].y));
+    cx.stroke();
+  }
+
+  if (cur.pp && cur.pp.length) {
+    cx.strokeStyle = '#ff00ff';
+    cx.lineWidth = 3 * LW;
+    cur.pp.forEach(([x, y]) => cx.strokeRect(x - 7 * LW, y - 7 * LW, 14 * LW, 14 * LW));
+  }
+
+  cx.strokeStyle = 'rgba(31,214,224,0.65)';
+  cx.lineWidth = 1.5 * LW;
+  cur.it.forEach(b => {
+    const r = Math.max(3, .6 * b.r * cur.sc);
+    cx.beginPath();
+    cx.arc(b.px, b.py, r, 0, 7);
+    cx.stroke();
+  });
+
+  const dot = (b, s) => {
+    if (!b) return;
+    const r = Math.max(4, .7 * b.r * cur.sc);
+    cx.beginPath();
+    cx.arc(b.px, b.py, r, 0, 7);
+    cx.fillStyle = '#ffd23f';
+    cx.fill();
+    cx.lineWidth = 2 * LW;
+    cx.strokeStyle = s == 2 ? '#ff3b30' : s == 1 ? '#ff9500' : '#222';
+    cx.stroke();
+  };
+
+  cur.ids.forEach((x, j) => {
+    if (x[0] < 0) return;
+    const col = cur.it.filter(b => b.k == 'i' && b.c == j).sort((a, b) => a.y - b.y);
+    dot(col[x[0]], x[1]);
+  });
+  cur.ans.forEach((a, i) => a.forEach((x, q) => {
+    if (x[0] < 0) return;
+    const opts = cur.it.filter(b => b.k == 'q' && b.ci == i && b.q == q).sort((a, b) => a.o - b.o);
+    dot(opts[x[0]], x[1]);
+  }));
+}
+
+function rv() {
+  const { C, ids, ans } = cur;
+  const cell = (x, i, j, o) => `<button class="c s${x[1] || 0}" data-i=${i} data-j=${j} data-o=${o}>${x[0] >= 0 ? (o == 10 ? x[0] : L5[x[0]]) : x[0] == -2 ? '*' : '·'}</button>`;
+  const [no, ad] = who(ids);
+  let s = `<p><b>Öğrenci no</b> ${nameTag(no, ad)}</p><div class=g>${ids.map((x, j) => cell(x, -1, j, 10)).join('')}</div>`;
+  C.courses.forEach((co, i) => {
+    s += `<p><b>${esc(co.n)}</b></p><div class=g>` + ans[i].map((x, j) => `<span class=qn>${j + 1}</span>` + cell(x, i, j, co.o)).join('') + '</div>';
+  });
+  $('rv').innerHTML = s + `<p class=mu>🟡 işaretlenen · turuncu halka: silik veya çoklu işaret (en koyu seçildi) · kırmızı halka: iki şık neredeyse eşit, kontrol edin · düzeltmek için hücreye dokunun</p><div class=g><button class=pri id=ok>${cur.ei != null ? '✓ Kaydet' : '✓ Onayla ve sıradaki'}</button><button id=rt2>${cur.ei != null ? 'İptal' : '↺ Tekrar dene'}</button></div>`;
+  paint();
+}
+
+$('rv').onclick = e => {
+  const t = e.target;
+  if (t.dataset.d) {
+    if (t.dataset.d == 'cn') { rv(); return; }
+    return ok(t.dataset.d);
+  }
+  if (t.id == 'ok') return ok();
+  if (t.id == 'rt2') return resume();
+  if (!t.dataset.o) return;
+  const i = +t.dataset.i, j = +t.dataset.j, o = +t.dataset.o;
+  const x = i < 0 ? cur.ids[j] : cur.ans[i][j];
+  x[0] = x[0] + 1 >= o ? -1 : x[0] + 1;
+  x[1] = 0;
+  rv();
+};
+
+function resume() {
+  cur = null; qrC = null; qloc = null; stab = 0; prev = null; paused = false; qrForce = 0; qt = 0;
+  $('rv').innerHTML = '';
+  $('mm').innerHTML = '';
+  if (!run && !V.srcObject) stat('Görüntü yükleyin veya kamerayı açın.');
+  else stat('Sıradaki formu çerçeveye alın');
+}
+
+function rec() {
+  const { C, ids, ans } = cur;
+  return {
+    no: idStr(ids),
+    ad: who(ids)[1] || '',
+    t: Date.now(),
+    ders: C.courses.map((c, i) => ({
+      ad: c.n,
+      cevap: ans[i].map(x => x[0] >= 0 ? L5[x[0]] : x[0] == -2 ? '*' : '-').join('')
+    }))
+  };
+}
+
+function fin(ed, r) {
+  save(); ra(); resume();
+  if (ed) { tab('res'); return; }
+  if (run) {
+    waitGap = 1; gapN = 0;
+    lastMsg = '✓ Kaydedildi' + (r ? ': ' + (r.ad || r.no) : '') + ' — sıradaki kâğıdı gösterin';
+    stat(lastMsg, 'var(--ac)');
+    beep('save');
+  }
+}
+
+function ok(mode) {
+  const r = rec();
+  if (cur.ei != null) {
+    const o = S.res[cur.ei];
+    r.t = o.t;
+    r.et = Date.now();
+    S.res[cur.ei] = r;
+    return fin(1);
+  }
+  const i = /^\d+$/.test(r.no) ? S.res.findIndex(x => x.no == r.no) : -1;
+  if (i >= 0 && !mode) {
+    $('rv').insertAdjacentHTML('afterbegin', `<div class=mm><b>⚠ ${esc(r.no)} numaralı öğrenci bu sınavda zaten okunmuş</b> (${fd(S.res[i].t)}).<div class=g><button class=pri data-d=ow>Üzerine yaz</button><button data-d=nw>Yeni kayıt ekle</button><button data-d=cn>İptal</button></div></div>`);
+    return;
+  }
+  if (i >= 0 && mode == 'ow') S.res[i] = r;
+  else S.res.push(r);
+  fin(0, r);
+}
+
+function editRec(i) {
+  const r = S.res[i];
+  const ids = [...r.no].map(ch => /[0-9]/.test(ch) ? [+ch, 0] : ch == '*' ? [-2, 0] : [-1, 0]);
+  const ans = S.courses.map((co, k) => {
+    const s = (r.ders[k] || { cevap: '' }).cevap;
+    return Array.from({ length: co.q }, (_, j) => {
+      const ch = s[j];
+      return [ch && ch != '-' && ch != '*' ? L5.indexOf(ch) : ch == '*' ? -2 : -1, 0];
+    });
+  });
+  cur = { C: S, ids, ans, img: null, ei: i, q: null, it: [], sc: 1 };
+  paused = true;
+  qrC = null;
+  vmode(false);
+  cx.fillStyle = '#000';
+  cx.fillRect(0, 0, cv.width, cv.height);
+  stat('Kayıt düzenleniyor: ' + r.no, 'var(--gl)');
+  tab('scn');
+  rv();
+}
+
+/* ---------- kamera + log ekranı ---------- */
+let dgT = null, wdT = null, glT = null, gotF = 0, cmode = 'v', ic = null, grabbing = false;
+
+const SAVED_CAM_KEY = 'optik_cam_id';
+const getSavedCam = () => { try { return localStorage.getItem(SAVED_CAM_KEY) || ''; } catch (_) { return ''; } };
+const setSavedCam = id => { try { id ? localStorage.setItem(SAVED_CAM_KEY, id) : localStorage.removeItem(SAVED_CAM_KEY); } catch (_) {} };
+
+function classifyCam(label) {
+  const s = (label || '').toLowerCase();
+  if (/front|selfie|user|facetime|\bön\b/.test(s)) return 2;
+  if (/back|rear|environment|world|arka/.test(s)) return 0;
+  return 1;
+}
+
+function camIndex(label) {
+  const m = (label || '').match(/camera2?\s*(\d+)/i);
+  return m ? parseInt(m[1], 10) : 99;
+}
+
+function camPenalty(label) {
+  const s = (label || '').toLowerCase();
+  return /ultra|macro|depth|tele|mono|ir|bokeh|0\.6/.test(s) ? 1 : 0;
+}
+
+function sortCams(vids, savedId) {
+  return vids.slice().sort((a, b) => {
+    const ca = classifyCam(a.label), cb = classifyCam(b.label);
+    if (savedId) {
+      if (a.deviceId === savedId && ca !== 2) return -1;
+      if (b.deviceId === savedId && cb !== 2) return 1;
+    }
+    return (ca - cb) || (camPenalty(a.label) - camPenalty(b.label)) || (camIndex(a.label) - camIndex(b.label));
+  });
+}
+
+const DBG = (() => {
+  const buf = [];
+  let box = null, pre = null, sel = null, open = true, gen = 0, lastLoopErr = 0;
+
+  const ts = () => {
+    const d = new Date();
+    return d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  };
+
+  const renderLine = (entry) => {
+    if (!pre) return;
+    const row = document.createElement('div');
+    row.style.cssText = 'border-bottom:1px solid #1e2d33;padding:2px 0;word-break:break-word;color:' +
+      (entry.lv === 'err' ? '#ff6b6b' : entry.lv === 'warn' ? '#ffd166' : entry.lv === 'ok' ? '#6ef7a7' : '#d6e4ea');
+    row.textContent = `[${entry.t}] ${entry.m}`;
+    pre.appendChild(row);
+    while (pre.childNodes.length > 250) pre.removeChild(pre.firstChild);
+    pre.scrollTop = pre.scrollHeight;
+  };
+
+  const log = (m, lv = 'info') => {
+    const entry = { t: ts(), m: String(m), lv };
+    buf.push(entry);
+    if (buf.length > 250) buf.shift();
+    renderLine(entry);
+  };
+
+  const textDump = () => buf.map(e => `[${e.t}] ${e.lv.toUpperCase()}: ${e.m}`).join('\n');
+
+  const btn = (label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.style.cssText = 'background:#163038;color:#e6f4f1;border:1px solid #2e5a66;border-radius:6px;padding:3px 7px;font-size:11px;cursor:pointer;';
+    b.addEventListener('click', fn);
+    return b;
+  };
+
+  const setCams = (vids, activeId) => {
+    if (!sel) return;
+    sel.innerHTML = '';
+    const valid = vids.filter(d => d.deviceId);
+    if (!valid.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = 'Kamera yok/izinsiz';
+      sel.appendChild(o);
+      return;
+    }
+    valid.forEach((d, i) => {
+      const o = document.createElement('option');
+      o.value = d.deviceId;
+      const cls = classifyCam(d.label);
+      const tag = cls === 0 ? '[Arka] ' : cls === 2 ? '[Ön] ' : '';
+      o.textContent = `${tag}${d.label || 'Kamera ' + (i + 1)}`;
+      if (activeId && d.deviceId === activeId) o.selected = true;
+      sel.appendChild(o);
+    });
+  };
+
+  const listDevices = async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      log('enumerateDevices desteklenmiyor', 'err');
+      return [];
+    }
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      const vids = devs.filter(d => d.kind === 'videoinput');
+      log(`Toplam cihaz: ${devs.length}, kamera: ${vids.length}`, vids.length ? 'ok' : 'warn');
+      vids.forEach((d, i) => {
+        log(`  cam[${i}]: label="${d.label || '(etiketsiz/izinsiz)'}" id=${(d.deviceId || '').slice(0, 8)}...`);
+      });
+      setCams(vids, getSavedCam());
+      return vids;
+    } catch (e) {
+      log(`enumerateDevices hata: ${e.name} - ${e.message}`, 'err');
+      return [];
+    }
+  };
+
+  const mount = () => {
+    if (box) return;
+    box = document.createElement('div');
+    box.style.cssText =
+      'position:fixed;left:6px;right:6px;bottom:6px;z-index:99999;' +
+      'background:rgba(8,14,18,0.95);border:1px solid #2e5a66;border-radius:10px;' +
+      'font:11px/1.35 ui-monospace,Consolas,monospace;color:#d6e4ea;box-shadow:0 4px 20px rgba(0,0,0,.6);';
+
+    const bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:5px 6px;border-bottom:1px solid #1e2d33;';
+
+    const title = document.createElement('span');
+    title.textContent = 'LOG';
+    title.style.cssText = 'font-weight:700;color:#8ef7c0;';
+
+    sel = document.createElement('select');
+    sel.style.cssText = 'background:#0f242b;color:#e6f4f1;border:1px solid #2e5a66;border-radius:6px;padding:3px 4px;font-size:11px;max-width:46vw;margin-right:auto;';
+    sel.addEventListener('change', () => {
+      if (sel.value) {
+        log(`Manuel kamera seçildi: ${sel.options[sel.selectedIndex]?.textContent || ''}`, 'warn');
+        cam(sel.value);
+      }
+    });
+
+    const copyBtn = btn('Kopyala', async () => {
+      const txt = textDump();
+      try {
+        await navigator.clipboard.writeText(txt);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.cssText = 'position:fixed;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        ta.remove();
+      }
+      copyBtn.textContent = 'Kopyalandı ✓';
+      setTimeout(() => { copyBtn.textContent = 'Kopyala'; }, 1200);
+    });
+
+    const toggleBtn = btn('Küçült', () => {
+      open = !open;
+      pre.style.display = open ? 'block' : 'none';
+      toggleBtn.textContent = open ? 'Küçült' : 'Aç';
+    });
+
+    bar.append(
+      title,
+      sel,
+      btn('Cihazlar', listDevices),
+      btn('Sıfırla', () => { setSavedCam(''); log('Kayıtlı kamera temizlendi.', 'warn'); }),
+      copyBtn,
+      btn('Temizle', () => { buf.length = 0; pre.innerHTML = ''; log('Log temizlendi.'); }),
+      toggleBtn
+    );
+
+    pre = document.createElement('div');
+    pre.style.cssText = 'max-height:28vh;overflow:auto;padding:4px 6px;-webkit-overflow-scrolling:touch;';
+    buf.forEach(renderLine);
+
+    box.append(bar, pre);
+    document.body.appendChild(box);
+  };
+
+  window.addEventListener('error', e => {
+    log(`JS HATA: ${e.message} (${e.filename?.split('/').pop() || '?'}:${e.lineno}:${e.colno})`, 'err');
+  });
+  window.addEventListener('unhandledrejection', e => {
+    const r = e.reason;
+    log(`PROMISE HATA: ${r?.name || ''} ${r?.message || r}`, 'err');
+  });
+
+  const envCheck = async () => {
+    log(`URL: ${location.href}`);
+    log(`secure=${window.isSecureContext} iframe=${window.top !== window.self} savedCam=${(getSavedCam() || 'yok').slice(0, 8)}`);
+    if (navigator.permissions?.query) {
+      try {
+        const ps = await navigator.permissions.query({ name: 'camera' });
+        log(`izin(camera): ${ps.state}`, ps.state === 'granted' ? 'ok' : 'warn');
+        ps.onchange = () => log(`izin değişti: ${ps.state}`, 'warn');
+      } catch (e) {
+        log(`permissions.query hata: ${e.name}`, 'warn');
+      }
+    }
+    listDevices();
+  };
+
+  if (document.body) { mount(); envCheck(); }
+  else document.addEventListener('DOMContentLoaded', () => { mount(); envCheck(); });
+
+  return {
+    log,
+    setCams,
+    listDevices,
+    nextGen: () => ++gen,
+    getGen: () => gen,
+    loopErr: (msg) => {
+      const now = performance.now();
+      if (now - lastLoopErr > 3000) { lastLoopErr = now; log('loop hata: ' + msg, 'err'); }
+    }
+  };
+})();
+
+function bindVideoEvents() {
+  if (!V || V.__dbgBound) return;
+  V.__dbgBound = true;
+  ['loadedmetadata', 'canplay', 'playing', 'stalled', 'ended', 'resize', 'error'].forEach(ev => {
+    V.addEventListener(ev, () => {
+      const extra = ev === 'error'
+        ? ` code=${V.error?.code} msg=${V.error?.message || ''}`
+        : ` ${V.videoWidth}x${V.videoHeight} r=${V.readyState} t=${V.currentTime.toFixed(1)}`;
+      DBG.log(`vid:${ev}${extra}`, ev === 'error' || ev === 'stalled' ? 'err' : ev === 'playing' ? 'ok' : 'info');
+    });
+  });
+}
+
+function ovl(w, h) {
+  if (!lock) {
+    const gh = h * .92, gw = gh * .707;
+    cx.setLineDash([14, 10]);
+    cx.strokeStyle = 'rgba(200,255,77,.55)';
+    cx.lineWidth = 3;
+    cx.strokeRect((w - gw) / 2, h * .04, gw, gh);
+    cx.setLineDash([]);
+  }
+  if (qrC && qloc) {
+    cx.strokeStyle = '#1fd6e0';
+    cx.lineWidth = 4;
+    cx.beginPath();
+    ['topLeftCorner', 'topRightCorner', 'bottomRightCorner', 'bottomLeftCorner', 'topLeftCorner']
+      .forEach((k, i) => i ? cx.lineTo(qloc[k].x, qloc[k].y) : cx.moveTo(qloc[k].x, qloc[k].y));
+    cx.stroke();
+  }
+  if (lock) {
+    cx.strokeStyle = stab >= 2 ? '#2ecc71' : '#f1c40f';
+    cx.lineWidth = 5;
+    cx.beginPath();
+    [0, 1, 3, 2, 0].forEach((k, i) => i ? cx.lineTo(...lock[k]) : cx.moveTo(...lock[k]));
+    cx.stroke();
+  }
+}
+
+async function cam(forcedId) {
+  if (typeof forcedId !== 'string') forcedId = '';
+  DBG.log('=== cam() tetiklendi' + (forcedId ? ' (manuel)' : '') + ' ===', 'warn');
+  const hadStream = !!stream;
+  stopCam();
+  const myGen = DBG.nextGen();
+  const dg = $('dg');
+  if (dg) dg.textContent = '';
+  stat('Kamera açılıyor…', 'var(--am)');
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    DBG.log('mediaDevices.getUserMedia desteklenmiyor!', 'err');
+    stat('Bu ortam canlı kamerayı desteklemiyor. "📸 Fotoğraf çek ve oku" kullanın.', 'var(--wr)');
+    return;
+  }
+
+  if (hadStream) {
+    await new Promise(r => setTimeout(r, 250));
+    if (DBG.getGen() !== myGen) return;
+  }
+
+  let perm = '?';
+  if (navigator.permissions?.query) {
+    try {
+      const ps = await navigator.permissions.query({ name: 'camera' });
+      perm = ps.state;
+    } catch (_) {}
+  }
+
+  const savedId = getSavedCam();
+  const vids = await DBG.listDevices();
+  if (DBG.getGen() !== myGen) return;
+
+  const tries = [];
+  const portrait = window.innerHeight >= window.innerWidth;
+  const rw = portrait ? 1080 : 1920, rh = portrait ? 1920 : 1080;
+  const vc = id => ({ video: { deviceId: { exact: id }, width: { ideal: rw }, height: { ideal: rh }, frameRate: { ideal: 30 } }, audio: false });
+  if (forcedId) {
+    const match = vids.find(d => d.deviceId === forcedId);
+    tries.push({ id: forcedId, tag: match?.label || 'seçilen', c: vc(forcedId) });
+  } else {
+    const withId = sortCams(vids.filter(d => d.deviceId), savedId);
+    withId.forEach(d => {
+      tries.push({ id: d.deviceId, tag: d.label || 'cam', c: vc(d.deviceId) });
+    });
+    if (!tries.length) {
+      tries.push({ id: '', tag: 'environment', c: { video: { facingMode: 'environment', width: { ideal: rw }, height: { ideal: rh } }, audio: false } });
+      tries.push({ id: '', tag: 'varsayılan', c: { video: true, audio: false } });
+    }
+  }
+
+  let err = null;
+  let pickedId = '';
+  for (let i = 0; i < tries.length; i++) {
+    if (DBG.getGen() !== myGen) return;
+    const trTry = tries[i];
+    const msLimit = (i === 0 && perm !== 'granted') ? 25000 : 7000;
+    DBG.log(`gUM [${i + 1}/${tries.length}] "${trTry.tag}" -> ${JSON.stringify(trTry.c)}`);
+    const t0 = performance.now();
+    let expired = false;
+    try {
+      const s = await new Promise((resolve, reject) => {
+        const tm = setTimeout(() => {
+          expired = true;
+          reject(Object.assign(new Error(`Deneme ${i + 1} zaman aşımı`), { name: 'TimeoutError' }));
+        }, msLimit);
+        navigator.mediaDevices.getUserMedia(trTry.c).then(
+          st => {
+            clearTimeout(tm);
+            if (expired || DBG.getGen() !== myGen) {
+              st.getTracks().forEach(t => t.stop());
+              resolve(null);
+              return;
+            }
+            resolve(st);
+          },
+          e => { clearTimeout(tm); reject(e); }
+        );
+      });
+      const dt = Math.round(performance.now() - t0);
+      if (s) {
+        stream = s;
+        pickedId = trTry.id || s.getVideoTracks()[0]?.getSettings?.().deviceId || '';
+        DBG.log(`gUM [${i + 1}] OK (${dt}ms)`, 'ok');
+        break;
+      }
+      if (DBG.getGen() !== myGen) return;
+    } catch (e) {
+      const dt = Math.round(performance.now() - t0);
+      err = e;
+      DBG.log(`gUM [${i + 1}] HATA (${dt}ms): ${e.name} - ${e.message}`, 'err');
+      if (!forcedId && trTry.id && trTry.id === savedId) setSavedCam('');
+      if (e.name === 'NotAllowedError' || e.name === 'SecurityError') break;
+      if (i < tries.length - 1) {
+        await new Promise(r => setTimeout(r, 250));
+      }
+    }
+  }
+
+  if (!stream || !stream.getVideoTracks().length) {
+    const code = err ? err.name : 'NoTrack';
+    DBG.log(`Kamera açılamadı -> ${code}`, 'err');
+    stat('Kamera açılamadı (' + code + '). Log çubuğundan farklı bir kamera seçin veya "📸 Fotoğraf çek ve oku" kullanın.', 'var(--wr)');
+    return;
+  }
+
+  const s = stream;
+  const tr = s.getVideoTracks()[0];
+  const stg = tr.getSettings ? tr.getSettings() : {};
+  const finalId = stg.deviceId || pickedId;
+  const isFront = classifyCam(tr.label) === 2 || stg.facingMode === 'user';
+  try { tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (_) {}
+
+  if (forcedId || !isFront) setSavedCam(finalId);
+  if (isFront && !forcedId) DBG.log('UYARI: Ön kamera açıldı — log çubuğundaki listeden arka kamerayı seçin.', 'warn');
+
+  DBG.log(`Track: label="${tr.label || '?'}" muted=${tr.muted} settings=${JSON.stringify(stg)}`, isFront && !forcedId ? 'warn' : 'ok');
+  tr.addEventListener('mute', () => DBG.log('track:mute', 'warn'));
+  tr.addEventListener('unmute', () => DBG.log('track:unmute', 'ok'));
+  tr.addEventListener('ended', () => DBG.log('track:ended', 'err'));
+
+  const updatedVids = await DBG.listDevices();
+  DBG.setCams(updatedVids, finalId);
+
+  bindVideoEvents();
+  cmode = 'v';
+  vmode(true);
+  V.muted = true;
+  V.autoplay = true;
+  V.playsInline = true;
+  V.setAttribute('playsinline', '');
+  V.setAttribute('webkit-playsinline', '');
+  V.srcObject = s;
+
+  await new Promise(res => {
+    if (V.readyState >= 1) return res();
+    const tm = setTimeout(() => { DBG.log('loadedmetadata 2.5sn içinde gelmedi', 'warn'); res(); }, 2500);
+    V.addEventListener('loadedmetadata', () => { clearTimeout(tm); res(); }, { once: true });
+  });
+  if (DBG.getGen() !== myGen || stream !== s) return;
+
+  try {
+    await V.play();
+    DBG.log(`V.play() OK (r=${V.readyState})`, 'ok');
+  } catch (pe) {
+    DBG.log(`V.play() HATA: ${pe.name} - ${pe.message}`, 'err');
+  }
+  if (DBG.getGen() !== myGen || stream !== s) return;
+
+  run = true;
+  paused = false;
+  gotF = 0;
+  lastT = 0;
+  stat('Kamera açıldı, görüntü bekleniyor…', 'var(--am)');
+  requestAnimationFrame(loop);
+
+  clearInterval(dgT);
+  dgT = setInterval(() => {
+    const line = (tr.label || '?') + ' · ' + V.videoWidth + '×' + V.videoHeight +
+      ' · hazır=' + V.readyState + ' · t=' + V.currentTime.toFixed(1) +
+      ' · mod=' + cmode + ' · iz=' + (tr.muted ? 'sessiz' : 'canlı');
+    if (dg) dg.textContent = 'Kamera: ' + line;
+  }, 2000);
+
+  clearTimeout(wdT);
+  wdT = setTimeout(wd, 3000);
+}
+
+async function wd() {
+  if (!run || cmode !== 'v') return;
+  if (V.videoWidth > 0 && V.currentTime > 0) return;
+  DBG.log(`wd: görüntü yok (${V.videoWidth}x${V.videoHeight}), ImageCapture deneniyor`, 'warn');
+  if (window.ImageCapture && stream) {
+    try {
+      ic = new ImageCapture(stream.getVideoTracks()[0]);
+      const probe = await ic.grabFrame();
+      DBG.log(`ImageCapture OK: ${probe.width}x${probe.height}`, 'ok');
+      probe.close && probe.close();
+      cmode = 'i';
+      vmode(false);
+      stat('Alternatif kamera modu (kare yakalama) açıldı', 'var(--am)');
+      grabLoop();
+      return;
+    } catch (e) {
+      DBG.log(`ImageCapture HATA: ${e.name} - ${e.message}`, 'err');
+      ic = null;
+    }
+  }
+  stat('Kamera görüntüsü gelmiyor. "📸 Fotoğraf çek ve oku" düğmesini kullanın.', 'var(--wr)');
+}
+
+async function grabLoop() {
+  if (!run || cmode !== 'i') return;
+  if (!paused && !grabbing && ic) {
+    grabbing = true;
+    try {
+      const b = await ic.grabFrame();
+      const w = 800, h = Math.round(w * b.height / b.width);
+      if (ac.width !== w || ac.height !== h) { ac.width = w; ac.height = h; }
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      ax.drawImage(b, 0, 0, w, h);
+      b.close && b.close();
+      cx.drawImage(ac, 0, 0);
+      analyze(false);
+      if (!paused) ovl(w, h);
+    } catch (e) {
+      DBG.loopErr(`grabLoop: ${e.name} - ${e.message}`);
+    }
+    grabbing = false;
+  }
+  if (run && cmode === 'i') {
+    clearTimeout(glT);
+    glT = setTimeout(grabLoop, 200);
+  }
+}
+
+function stopCam() {
+  DBG.nextGen();
+  if (run || stream) DBG.log('stopCam() çağrıldı');
+  run = false;
+  clearInterval(dgT); dgT = null;
+  clearTimeout(wdT); wdT = null;
+  clearTimeout(glT); glT = null;
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  if (V) V.srcObject = null;
+  ic = null;
+  grabbing = false;
+  vmode(false);
+  if ($('dg')) $('dg').textContent = '';
+}
+
+function loop(t) {
+  if (!run) return;
+  if (cmode === 'v') {
+    try {
+      if (V.videoWidth && V.readyState >= 2) {
+        const w = 800, h = Math.round(w * V.videoHeight / V.videoWidth);
+        if (ac.width !== w || ac.height !== h) { ac.width = w; ac.height = h; }
+        if (!paused) {
+          if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+          if (!gotF) {
+            gotF = 1;
+            DBG.log(`İlk kare alındı: ${V.videoWidth}x${V.videoHeight} (r=${V.readyState})`, 'ok');
+            stat('Formu çerçeveye alın (' + V.videoWidth + '×' + V.videoHeight + ')');
+          }
+          if (t - lastT > 140) { ax.drawImage(V, 0, 0, w, h); lastT = t; analyze(false); }
+          if (!paused) { cx.clearRect(0, 0, w, h); ovl(w, h); }
+        }
+      }
+    } catch (e) {
+      DBG.loopErr(e.message);
+      stat('Hata: ' + e.message, 'var(--wr)');
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+$('go').onclick = () => {
+  initAudio();
+  if (S.arch) return stat('Arşivdeki sınava okuma yapılamaz — önce arşivden çıkarın.', 'var(--wr)');
+  cam();
+};
+
+$('fi').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  initAudio();
+  if (S.arch) {
+    stat('Arşivdeki sınava okuma yapılamaz — önce arşivden çıkarın.', 'var(--wr)');
+    e.target.value = '';
+    return;
+  }
+  stopCam();
+  const im = new Image();
+  const url = URL.createObjectURL(f);
+  im.onload = async () => {
+    const w = Math.min(1600, im.width), h = Math.round(w * im.height / im.width);
+    ac.width = cv.width = w;
+    ac.height = cv.height = h;
+    ax.drawImage(im, 0, 0, w, h);
+    cx.drawImage(ac, 0, 0);
+    vmode(false);
+    paused = false;
+    qrC = null;
+    if (BD) await bdTry(ac, 1);
+    analyze(true);
+    if (!paused && !lock) stat('Dört köşe karesi bulunamadı — formu tam ve düz çekin', 'var(--wr)');
+    if (!paused && lock) {
+      cx.strokeStyle = '#2ecc71';
+      cx.lineWidth = 5;
+      cx.beginPath();
+      [0, 1, 3, 2, 0].forEach((k, i) => i ? cx.lineTo(...lock[k]) : cx.moveTo(...lock[k]));
+      cx.stroke();
+    }
+    URL.revokeObjectURL(url);
+  };
+  im.onerror = () => {
+    URL.revokeObjectURL(url);
+    stat('Görüntü dosyası açılamadı.', 'var(--wr)');
+  };
+  im.src = url;
+  e.target.value = '';
+};
+
+if ($('fc')) $('fc').onchange = $('fi').onchange;
+
+/* ---------- sonuçlar ---------- */
+function score(r) {
+  const k = S.key.toUpperCase().replace(/[^A-F]/g, '');
+  if (!k) return '';
+  let d = 0, y = 0, b = 0, i = 0;
+  r.ders.forEach(c => [...c.cevap].forEach(a => {
+    const t = k[i++];
+    if (!t) return;
+    if (a == '-') b++;
+    else if (a == t) d++;
+    else y++;
+  }));
+  return [d, y, b];
+}
+
+function rres() {
+  const rows = S.res.map((r, i) => {
+    const s = score(r);
+    return `<tr><td>${i + 1}</td><td>${esc(r.no)}</td><td>${esc(r.ad || '')}</td><td>${s ? s.join(' / ') : ''}</td><td>${fd(r.t)}</td><td><button data-e=${i}>✎</button> <button data-r=${i}>🗑</button></td></tr>`;
+  }).join('');
+  $('rt').innerHTML = `<p class=mu><b>${esc(S.name)}</b> — ${S.res.length} kâğıt okundu. Doğru / Yanlış / Boş cevap anahtarı girildiyse hesaplanır.</p><table><tr><th>#</th><th>No</th><th>Ad Soyad</th><th>D / Y / B</th><th>Zaman</th><th></th></tr>${rows}</table>`;
+}
+
+const csv = () => {
+  const cs = S.res.length ? S.res[0].ders.map(d => d.ad) : [];
+  return ['ogrenci_no,ad_soyad,zaman,' + cs.map(c => '"' + c.replace(/"/g, '""') + '"').join(',')]
+    .concat(S.res.map(r => r.no + ',"' + (r.ad || '').replace(/"/g, '""') + '",' + new Date(r.t || 0).toISOString() + ',' + r.ders.map(d => d.cevap).join(',')))
+    .join('\n');
+};
+
+$('ecsv').onclick = () => $('out').value = csv();
+$('ejs').onclick = () => $('out').value = JSON.stringify({ sinav_id: S.id, sinav: S.name, anahtar: S.key, sonuclar: S.res }, null, 1);
+$('cp').onclick = async () => {
+  const o = $('out');
+  if (!o.value) o.value = csv();
+  try { await navigator.clipboard.writeText(o.value); }
+  catch (e) { o.select(); try { document.execCommand('copy'); } catch (_) {} }
+};
+$('clr').onclick = () => {
+  if ($('clr').dataset.s) {
+    S.res = [];
+    save();
+    rres();
+    $('clr').textContent = 'Tümünü sil';
+    delete $('clr').dataset.s;
+  } else {
+    $('clr').dataset.s = 1;
+    $('clr').textContent = 'Emin misiniz? Tekrar dokunun';
+  }
+};
+$('csvg').onclick = async () => {
+  try { await navigator.clipboard.writeText(SVGT); } catch (e) {}
+};
+
+(() => {
+  const f = $('ff'), r = Math.random;
+  for (let k = 0; k < 22; k++) {
+    const i = document.createElement('i'), z = i.style;
+    if (k % 4 == 0) i.className = 'b';
+    z.left = r() * 100 + '%';
+    z.top = r() * 100 + '%';
+    z.setProperty('--x', (r() * 120 - 60) + 'px');
+    z.setProperty('--y', (r() * 120 - 60) + 'px');
+    z.setProperty('--d', (7 + r() * 8) + 's');
+    z.setProperty('--b', (3 + r() * 4) + 's');
+    z.animationDelay = (-r() * 10) + 's';
+    f.appendChild(i);
+  }
+})();
+
+const fd = t => new Date(t || 0).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+let MM = null, showArch = false;
+const IGN = {};
+
+function ra() {
+  $('act').innerHTML = `${S.arch ? 'Görüntülenen (arşiv)' : 'Aktif sınav'}: <b>${esc(S.name)}</b> · ${S.res.length} kâğıt okundu`;
+}
+
+function act(id, t, keep) {
+  S = DB.exams.find(e => e.id == id);
+  if (!keep) S.arch = false;
+  DB.active = id;
+  save();
+  qrC = null; cur = null; paused = false;
+  $('rv').innerHTML = '';
+  $('mm').innerHTML = '';
+  rc();
+  if (t == 'frm') rf();
+  tab(t);
+}
+
+function rex() {
+  const L = DB.exams.filter(e => showArch ? e.arch : !e.arch);
+  $('el').innerHTML = L.map(e => {
+    const st = e.arch ? 'Arşivde' : e.id == S.id ? 'Aktif' : e.res.length ? 'Okuma sürüyor' : e.formed ? 'Form hazır' : 'Taslak';
+    const nq = e.courses.reduce((a, c) => a + c.q, 0);
+    return `<div class='ex${e.id == S.id ? ' act' : ''}'><div><b>${esc(e.name)}</b><span class=bd>${st}</span></div><div class=mu>${new Date(e.date).toLocaleDateString('tr-TR')} · ${e.courses.map(c => esc(c.n) + ' ' + c.q + '/' + c.o + 'ş').join(' · ')} · toplam ${nq} soru · ${e.idCols} haneli no</div><div class=mu>${e.res.length} kâğıt okundu</div><div class=g>${e.arch ? `<button class=pri data-x=rs data-i=${e.id}>Sonuçlar</button><button data-x=ua data-i=${e.id}>Arşivden çıkar</button><button data-x=dl data-i=${e.id}>Sil</button>` : `<button class=pri data-x=op data-i=${e.id}>Aç / Oku</button><button data-x=ed data-i=${e.id}>Düzenle</button><button data-x=fm data-i=${e.id}>Form</button><button data-x=cp data-i=${e.id}>Kopyala</button><button data-x=rs data-i=${e.id}>Sonuçlar</button><button data-x=ar data-i=${e.id}>Arşivle</button><button data-x=dl data-i=${e.id}>Sil</button>`}</div></div>`;
+  }).join('') || '<p class=mu>Bu listede sınav yok.</p>';
+  $('sa').textContent = showArch ? 'Aktif sınavlara dön' : 'Arşivi göster';
+}
+
+function cop(id) {
+  const o = DB.exams.find(e => e.id == id);
+  DB.exams.push(mkEx({ name: o.name + ' (kopya)', idCols: o.idCols, key: o.key, roster: o.roster, courses: JSON.parse(JSON.stringify(o.courses)) }));
+  save();
+  rex();
+}
+
+function arc(id, v) {
+  const e = DB.exams.find(x => x.id == id);
+  e.arch = v;
+  if (v && S.id == id) {
+    let n = DB.exams.find(x => !x.arch);
+    if (!n) { n = mkEx(); DB.exams.push(n); }
+    S = n; DB.active = n.id; rc();
+  }
+  save(); rex(); ra();
+}
+
+let DQ = null;
+function askDel(id) {
+  const e = DB.exams.find(x => x.id == id);
+  if (!e) return;
+  DQ = id;
+  $('dq').innerHTML = `<div class=mm><b>«${esc(e.name)}» sınavı silinsin mi?</b> ${e.res.length} okunmuş kâğıt da silinir, geri alınamaz.<div class=g><button class=pri data-q=y>Evet, sil</button><button data-q=n>Vazgeç</button></div></div>`;
+  $('dq').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+$('dq').onclick = e => {
+  const q = e.target.dataset.q;
+  if (!q) return;
+  const id = DQ; DQ = null; $('dq').innerHTML = '';
+  if (q == 'y' && id) del(id);
+};
+
+function del(id) {
+  DB.exams = DB.exams.filter(e => e.id != id);
+  if (!DB.exams.length) DB.exams.push(mkEx());
+  if (S.id == id) { S = DB.exams.find(e => !e.arch) || DB.exams[0]; DB.active = S.id; rc(); }
+  save(); rex(); ra();
+}
+
+function mism(C) {
+  paused = true;
+  MM = C;
+  cx.drawImage(ac, 0, 0);
+  const ex = DB.exams.find(e => e.id == C.uid);
+  $('mm').innerHTML = `<div class=mm><b>⚠ Bu optik form «${esc(ex ? ex.name : C.name)}» sınavına ait.</b> Aktif sınav: «${esc(S.name)}». İlgili sınava geçilsin mi?<div class=g><button class=pri data-m=sw>${ex ? 'İlgili sınava geç' : 'Sınav olarak içe aktar ve geç'}</button><button data-m=ig>Yine de «${esc(S.name)}» sınavına oku</button><button data-m=cn>Vazgeç</button></div></div>`;
+  stat('Farklı sınava ait form!', 'var(--wr)');
+}
+
+$('nw').onclick = () => {
+  const e = mkEx({ name: 'Yeni Sınav ' + (DB.exams.length + 1) });
+  DB.exams.push(e);
+  act(e.id, 'cfg');
+};
+$('sa').onclick = () => { showArch = !showArch; rex(); };
+$('el').onclick = e => {
+  const b = e.target, i = b.dataset.i, x = b.dataset.x;
+  if (!x) return;
+  if (x == 'op') act(i, 'scn');
+  if (x == 'ed') act(i, 'cfg');
+  if (x == 'fm') act(i, 'frm');
+  if (x == 'cp') cop(i);
+  if (x == 'ar') arc(i, true);
+  if (x == 'ua') arc(i, false);
+  if (x == 'rs') act(i, 'res', 1);
+  if (x == 'dl') askDel(i);
+};
+$('mm').onclick = e => {
+  const m = e.target.dataset.m;
+  if (!m) return;
+  if (m == 'sw') {
+    let ex = DB.exams.find(x => x.id == MM.uid);
+    if (!ex) { ex = mkEx({ id: MM.uid, name: MM.name, idCols: MM.idCols, courses: MM.courses, formed: true }); DB.exams.push(ex); }
+    act(ex.id, 'scn');
+    stat('Aktif sınav: ' + S.name + ' — formu çerçeveye alın');
+    if (!run) analyze(true);
+  }
+  if (m == 'ig') {
+    IGN[MM.uid] = 1;
+    $('mm').innerHTML = '';
+    paused = false;
+    stat('Okunuyor…');
+    if (!run) analyze(true);
+  }
+  if (m == 'cn') {
+    resume();
+    lastT = performance.now() + 3000;
+  }
+  if (m == 'fq') {
+    qrForce = 1;
+    $('mm').innerHTML = '';
+    if (!run) analyze(true);
+  }
+};
+$('rt').onclick = e => {
+  const t = e.target;
+  if (t.dataset.e != null && t.dataset.e !== '') return editRec(+t.dataset.e);
+  if (t.dataset.r != null && t.dataset.r !== '') {
+    if (t.dataset.s) { S.res.splice(+t.dataset.r, 1); save(); rres(); ra(); }
+    else { t.dataset.s = 1; t.textContent = 'Emin?'; }
+  }
+};
+
+try { $('auto').checked = localStorage.getItem('optik_auto') === '1'; } catch (_) {}
+$('auto').onchange = () => { try { localStorage.setItem('optik_auto', $('auto').checked ? '1' : '0'); } catch (_) {} };
+const sndLbl = () => { $('snd').textContent = sndOn ? '🔊 Ses: açık' : '🔇 Ses: kapalı'; };
+sndLbl();
+$('snd').onclick = () => {
+  sndOn = !sndOn;
+  try { localStorage.setItem('optik_snd', sndOn ? '1' : '0'); } catch (_) {}
+  sndLbl();
+  if (sndOn) { initAudio(); beep('ok'); }
+};
+vmode(false);
+rc();
+rex();
+ra();
+</script></body></html>
+    }
+  }
+  requestAnimationFrame(loop);
+}
